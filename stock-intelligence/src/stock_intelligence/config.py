@@ -44,7 +44,8 @@ DEFAULT_TICKERS = _tickers()
 @dataclass
 class Settings:
     price_provider: str = _setting("PRICE_PROVIDER", "yfinance").lower()
-    news_provider: str = _setting("NEWS_PROVIDER", "none").lower()
+    # Yahoo Finance news is attempted by default and does not require API keys.
+    news_provider: str = _setting("NEWS_PROVIDER", "yahoo").lower()
     alpaca_key: str = _setting("ALPACA_API_KEY", "")
     alpaca_secret: str = _setting("ALPACA_SECRET_KEY", "")
     alpaca_feed: str = _setting("ALPACA_DATA_FEED", "iex")
