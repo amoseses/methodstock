@@ -113,6 +113,32 @@ metric_cols[1].metric("Available cash", f"${cash:,.2f}")
 metric_cols[2].metric("Open positions", len(positions), f"of {settings.max_open_positions} max")
 metric_cols[3].metric("Companies scanned", len(results), f"of {len(COMPANIES)} in universe")
 
+# Compare the three independent paper strategies: news-only, technical-only,
+# and the weighted combined strategy.
+strategy_labels = {
+    "news": "News-only strategy",
+    "technical": "Technical-only strategy",
+    "combined": "Combined strategy",
+}
+strategy_snapshots = {
+    item.get("name"): item
+    for item in (snapshot or {}).get("portfolio_snapshots", [])
+}
+st.markdown("#### Strategy comparison")
+strategy_cols = st.columns(3)
+for column, strategy_name in zip(strategy_cols, ("news", "technical", "combined")):
+    strategy = strategy_snapshots.get(strategy_name, {})
+    strategy_equity = strategy.get("equity", settings.starting_cash)
+    strategy_return = (
+        (strategy_equity / settings.starting_cash - 1) * 100
+        if settings.starting_cash else 0
+    )
+    column.metric(
+        strategy_labels[strategy_name],
+        f"${strategy_equity:,.2f}",
+        f"{strategy_return:+.2f}% vs. starting cash",
+    )
+
 if snapshot:
     st.caption(f"Last scan: {snapshot.get('scanned_at', 'Unknown')} · News provider: {settings.news_provider.upper()} · Paper trading only")
 else:
