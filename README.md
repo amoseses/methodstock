@@ -26,7 +26,7 @@ pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py
 ```
 
-Yahoo Finance is the default price-data source and does not require an API key in this application. The default news provider is `none`, so technical scoring and the dashboard work without news credentials. News scores remain neutral/empty until a provider is configured.
+Yahoo Finance supplies both the default price data and the default news headlines through yfinance; neither requires an API key in this application. News scoring uses a transparent keyword-based heuristic, so headlines are scored but the sentiment score is not a trained financial model. Yahoo Finance can rate-limit or return no headlines for some symbols; Alpaca and Finnhub remain optional alternatives.
 
 ## Optional news configuration
 
@@ -65,7 +65,7 @@ Optional settings:
 
 The scanner analyzes the configured universe on each run. The combined portfolio only opens a position when the combined signal is BUY or STRONG_BUY. It sells a held position on SELL, STRONG_EXIT, stop-loss, or take-profit. Position size is capped and the portfolio may hold cash; it does not buy all 30 companies.
 
-The dashboard's auto-scan option refreshes and rescans at the selected interval **only while the dashboard is open and active**. Streamlit Community Cloud is not a persistent background scheduler. If the app sleeps, the scan will pause until it is active again.
+Auto-scan is enabled by default at 30-minute intervals and refreshes/rescans **only while the dashboard is open and active**. You can disable it or change the interval in the sidebar. Streamlit Community Cloud is not a persistent background scheduler. If the app sleeps, the scan will pause until it is active again.
 
 All orders are simulated. No brokerage integration or real-money order execution is implemented. The current news scoring is a transparent keyword-based heuristic, not a trained financial model. Historical backtests are technical-only because current news feeds do not provide point-in-time historical news.
 
@@ -75,6 +75,6 @@ In Streamlit Community Cloud, set the app file path to:
 
 `stock-intelligence/dashboard/app.py`
 
-Dependencies are in `stock-intelligence/dashboard/requirements.txt`. No `.env` file or API key is required for the default Yahoo Finance + technical-only configuration.
+Dependencies are in `stock-intelligence/dashboard/requirements.txt`. No `.env` file or API key is required for the default Yahoo Finance price + Yahoo Finance news configuration.
 
 The local SQLite database and report files are written under `stock-intelligence/data` and `stock-intelligence/reports` by default. Streamlit Community Cloud local storage may be ephemeral; use a persistent database or external storage before relying on long-term portfolio history.
