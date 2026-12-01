@@ -1,25 +1,35 @@
-import random
 from .config import settings
 
-def select_universe(tickers, market_data, count=None, seed=None):
-    count = count or settings.stocks_per_run
+
+def select_universe(tickers, market_data=None, count=None, seed=None):
+    """Return a stable list of candidates; do not randomly omit watchlist names."""
+    unique = list(dict.fromkeys(t.upper() for t in tickers if t))
     eligible = []
     rejected = []
-    for ticker in dict.fromkeys(t.upper() for t in tickers if t):
-        meta = market_data.market_metadata(ticker)
-        cap, volume = meta.get("market_cap"), meta.get("avg_volume")
-        if settings.universe_mode == "all_candidates":
+
+    for ticker in unique:
+        if settings.universe_mode != "strict":
             eligible.append(ticker)
             continue
+        metadata = market_data.market_metadata(ticker) if market_data else {}
+        cap = metadata.get("market_cap")
+        volume = metadata.get("avg_volume")
         if cap is None or volume is None:
             rejected.append({"ticker": ticker, "reason": "missing market-cap/volume metadata"})
-            continue
-        if settings.min_market_cap <= cap <= settings.max_market_cap and volume >= settings.min_avg_volume:
+        elif settings.min_market_cap <= cap <= settings.max_market_cap and volume >= settings.min_avg_volume:
             eligible.append(ticker)
         else:
-            rejected.append({"ticker": ticker, "reason": "outside market-cap or volume screen"})
+            rejected.append({"ticker": ticker, "reason": "outside configured mid-cap or volume screen"})
+
     if not eligible:
-        raise RuntimeError("No eligible stocks. Check metadata/provider or set UNIVERSE_MODE=all_candidates.")
-    rng = random.Random(seed)
-    chosen = rng.sample(eligible, min(count, len(eligible)))
-    return chosen, {"eligible_count": len(eligible), "rejected": rejected, "seed": seed}
+        raise RuntimeError("No eligible stocks. Check market data or set UNIVERSE_MODE=all_candidates.")
+
+    limit = count if count is not None else settings.stocks_per_run
+    chosen = eligible[:max(1, limit)]
+    return chosen, {
+        "candidate_count": len(unique),
+        "eligible_count": len(eligible),
+        "scanned_count": len(chosen),
+        "rejected": rejected,
+        "selection_method": "stable_order_no_random_sampling",
+    }
