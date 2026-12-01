@@ -54,7 +54,7 @@ with st.sidebar:
     st.caption("30-company mid-cap candidate universe")
     st.divider()
     run_now = st.button("Run analysis now", type="primary", use_container_width=True)
-    auto_scan = st.toggle("Auto-scan while dashboard is open", value=False)
+    auto_scan = st.toggle("Auto-scan while dashboard is open", value=True)
     interval_minutes = st.selectbox(
         "Auto-scan interval", [15, 30, 60], index=1,
         disabled=not auto_scan,
