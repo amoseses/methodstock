@@ -2,8 +2,6 @@ import json
 import sys
 from pathlib import Path
 
-# Make the project's src/ package importable when Streamlit runs this file
-# directly from the dashboard/ subdirectory.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = PROJECT_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
@@ -12,58 +10,229 @@ if str(SRC_DIR) not in sys.path:
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from streamlit_autorefresh import st_autorefresh
 
 from stock_intelligence.config import settings
 from stock_intelligence.pipeline import run_scan
+from stock_intelligence.universe import COMPANIES
 
-st.set_page_config(page_title="Stock Intelligence", layout="wide")
-st.title("Stock Intelligence")
-st.caption("Current market/news research • Local paper portfolios • Not investment advice")
+st.set_page_config(page_title="Stock Intelligence", page_icon="📈", layout="wide")
 
-if st.button("Run current stock scan", type="primary"):
-    with st.spinner("Fetching market data and news, then scoring stocks..."):
+st.markdown("""
+<style>
+.block-container {padding-top: 1.5rem; padding-bottom: 2rem; max-width: 1600px;}
+[data-testid="stMetric"] {background: rgba(128,128,128,.08); border: 1px solid rgba(128,128,128,.18); padding: 14px 16px; border-radius: 14px;}
+div[data-testid="stDataFrame"] {border-radius: 12px; overflow: hidden;}
+.section-label {color: #8b93a1; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;}
+.news-card {border: 1px solid rgba(128,128,128,.22); border-radius: 12px; padding: 12px 14px; margin: 8px 0;}
+</style>
+""", unsafe_allow_html=True)
+
+
+def load_snapshot():
+    path = Path(settings.reports_dir) / "latest_scan.json"
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def scan_age_minutes(snapshot):
+    if not snapshot or not snapshot.get("scanned_at"):
+        return None
+    try:
+        scanned = pd.to_datetime(snapshot["scanned_at"], utc=True)
+        return (pd.Timestamp.now(tz="UTC") - scanned).total_seconds() / 60
+    except Exception:
+        return None
+
+
+with st.sidebar:
+    st.title("Stock Intelligence")
+    st.caption("30-company mid-cap candidate universe")
+    st.divider()
+    run_now = st.button("Run analysis now", type="primary", use_container_width=True)
+    auto_scan = st.toggle("Auto-scan while dashboard is open", value=False)
+    interval_minutes = st.selectbox(
+        "Auto-scan interval", [15, 30, 60], index=1,
+        disabled=not auto_scan,
+        format_func=lambda value: f"Every {value} minutes",
+    )
+    st.divider()
+    st.markdown("**Paper portfolio rules**")
+    st.write(f"Starting cash: ${settings.starting_cash:,.0f}")
+    st.write(f"Max position: {settings.max_position_fraction:.0%} of equity")
+    st.write(f"Maximum positions: {settings.max_open_positions}")
+    st.write(f"Technical weight: {settings.combined_tech_weight:.0%}")
+    st.write(f"News weight: {1 - settings.combined_tech_weight:.0%}")
+    st.caption("Simulated orders only. No brokerage is connected.")
+
+snapshot = load_snapshot()
+if auto_scan:
+    st_autorefresh(
+        interval=interval_minutes * 60 * 1000,
+        limit=None,
+        key="stock_intelligence_auto_refresh",
+    )
+    age = scan_age_minutes(snapshot)
+    if age is None or age >= interval_minutes:
+        run_now = True
+
+if run_now:
+    with st.spinner("Scanning all watchlist companies, scoring signals and news, and updating paper portfolios..."):
         try:
-            result = run_scan()
-            st.success(f"Scan complete: {len(result['results'])} stocks analyzed.")
-        except Exception as e:
-            st.error(str(e))
+            snapshot = run_scan()
+            st.success(
+                f"Analysis complete: {len(snapshot['results'])} companies scanned. "
+                "Paper portfolio updated."
+            )
+        except Exception as exc:
+            st.error(f"Scan failed: {exc}")
+            snapshot = load_snapshot()
 
-p = Path(settings.reports_dir) / "latest_scan.json"
-if p.exists():
-    data = json.loads(p.read_text())
-    st.caption(f"Last scan: {data['scanned_at']}")
-    if data["results"]:
-        df = pd.DataFrame([{
-            "Ticker": r["ticker"],
-            "Price": r["price"],
-            "Technical": r["technical_score"],
-            "News": r["news_score"],
-            "Combined": r["combined_score"],
-            "Signal": r["signals"]["combined"]["decision"],
-            "News status": r["news_status"],
-        } for r in data["results"]])
-        st.dataframe(df, use_container_width=True, hide_index=True)
-        st.plotly_chart(
-            px.bar(df, x="Ticker", y="Combined", title="Combined signal scores"),
-            use_container_width=True,
-        )
-        ticker = st.selectbox("Inspect ticker", df["Ticker"].tolist())
-        item = next(r for r in data["results"] if r["ticker"] == ticker)
-        st.subheader(f"{ticker} — {item['signals']['combined']['decision']}")
-        st.write("Technical rationale:", ", ".join(item["technical_reasons"]))
-        st.write("News status:", item["news_status"])
-        st.subheader("Recent articles")
-        if item["articles"]:
-            for article in item["articles"]:
-                st.markdown(
-                    f"**{article['headline']}**  \n"
-                    f"{article.get('source', '')} · {article.get('published_at', '')}  \n"
-                    f"{article.get('summary', '')[:600]}  \n"
-                    f"[Open article]({article.get('url', '')})"
-                )
-        else:
-            st.info("No current articles returned. Check your news provider/API key.")
-    if data.get("errors"):
-        st.warning(f"{len(data['errors'])} tickers had data errors.")
+st.title("Market overview")
+st.caption("A research dashboard inspired by a stock-market watchlist: live signals, company news, and a rules-based simulated portfolio.")
+
+results = (snapshot or {}).get("results", [])
+combined_portfolio = next(
+    (item for item in (snapshot or {}).get("portfolio_snapshots", []) if item.get("name") == "combined"),
+    {},
+)
+equity = combined_portfolio.get("equity", settings.starting_cash)
+cash = combined_portfolio.get("cash", settings.starting_cash)
+pnl = equity - settings.starting_cash
+pnl_pct = (pnl / settings.starting_cash * 100) if settings.starting_cash else 0
+positions = combined_portfolio.get("open_positions", {})
+
+metric_cols = st.columns(4)
+metric_cols[0].metric("Paper portfolio value", f"${equity:,.2f}", f"{pnl_pct:+.2f}%")
+metric_cols[1].metric("Available cash", f"${cash:,.2f}")
+metric_cols[2].metric("Open positions", len(positions), f"of {settings.max_open_positions} max")
+metric_cols[3].metric("Companies scanned", len(results), f"of {len(COMPANIES)} in universe")
+
+if snapshot:
+    st.caption(f"Last scan: {snapshot.get('scanned_at', 'Unknown')} · News provider: {settings.news_provider.upper()} · Paper trading only")
 else:
-    st.info("No scan yet. Configure .env and click Run current stock scan.")
+    st.info("No scan has run yet. Select Run analysis now in the sidebar. The watchlist is ready, and no API key is required for Yahoo Finance price data.")
+
+st.divider()
+signal_col, news_col = st.columns([1.12, 0.88], gap="large")
+
+with signal_col:
+    st.markdown('<div class="section-label">01 / Signal monitor</div>', unsafe_allow_html=True)
+    st.subheader("Technical + combined signals")
+    if results:
+        frame = pd.DataFrame([{
+            "Ticker": row["ticker"],
+            "Company": row.get("company", row["ticker"]),
+            "Price": row["price"],
+            "Technical": row["technical_score"],
+            "News": row["news_score"],
+            "Combined": row["combined_score"],
+            "Action": row["signals"]["combined"]["decision"],
+        } for row in results])
+        frame = frame.sort_values("Combined", ascending=False)
+        st.dataframe(
+            frame, use_container_width=True, hide_index=True,
+            column_config={
+                "Price": st.column_config.NumberColumn(format="$%.2f"),
+                "Technical": st.column_config.NumberColumn(format="%.0f"),
+                "News": st.column_config.NumberColumn(format="%.0f"),
+                "Combined": st.column_config.NumberColumn(format="%.1f"),
+            },
+        )
+        chart = px.bar(
+            frame.sort_values("Combined"), x="Combined", y="Ticker",
+            color="Action", orientation="h", title="Combined signal strength",
+            hover_data=["Company", "Technical", "News"],
+        )
+        chart.update_layout(height=520, margin=dict(l=10, r=10, t=50, b=10))
+        st.plotly_chart(chart, use_container_width=True)
+    else:
+        st.dataframe(pd.DataFrame(COMPANIES), use_container_width=True, hide_index=True)
+
+with news_col:
+    st.markdown('<div class="section-label">02 / News & catalysts</div>', unsafe_allow_html=True)
+    st.subheader("Company news")
+    if results:
+        ticker_options = [row["ticker"] for row in results]
+        selected_ticker = st.selectbox("Select a company", ticker_options)
+        selected = next(row for row in results if row["ticker"] == selected_ticker)
+        st.markdown(f"### {selected.get('company', selected_ticker)} ({selected_ticker})")
+        news_signal = selected["signals"]["news"]
+        st.metric("News sentiment score", f"{news_signal['score']:.0f}", news_signal["decision"])
+        st.caption(f"{selected.get('news_status', 'unknown')} · {len(selected.get('articles', []))} articles scored")
+        if selected.get("articles"):
+            for article in selected["articles"][:12]:
+                st.markdown('<div class="news-card">', unsafe_allow_html=True)
+                st.write(article.get("headline", "Untitled article"))
+                st.caption(
+                    f"{article.get('source', 'Source unavailable')} · "
+                    f"{article.get('published_at', '')} · Score {article.get('article_score', 0):+}"
+                )
+                if article.get("summary"):
+                    st.write(article["summary"][:500])
+                if article.get("url"):
+                    st.markdown(f"[Read article]({article['url']})")
+                st.markdown("</div>", unsafe_allow_html=True)
+        elif settings.news_provider == "none":
+            st.info("News analysis is switched off. Technical analysis still runs; enable Alpaca or Finnhub later to add news catalysts.")
+        else:
+            st.info("No articles were returned for this company. Check the news provider configuration or API credentials.")
+        st.markdown("**Technical rationale**")
+        for reason in selected.get("technical_reasons", []):
+            st.write(f"• {reason}")
+    else:
+        st.info("Run a scan to populate company news and catalyst analysis.")
+
+st.divider()
+st.markdown('<div class="section-label">03 / Paper portfolio</div>', unsafe_allow_html=True)
+st.subheader("Current positions")
+if positions:
+    position_rows = []
+    for ticker, position in positions.items():
+        last_price = position.get("last_price", position["avg_cost"])
+        shares = position["shares"]
+        market_value = shares * last_price
+        cost_basis = shares * position["avg_cost"]
+        position_rows.append({
+            "Ticker": ticker, "Shares": shares, "Average cost": position["avg_cost"],
+            "Last price": last_price, "Market value": market_value,
+            "Unrealized P/L": market_value - cost_basis,
+        })
+    st.dataframe(
+        pd.DataFrame(position_rows).sort_values("Market value", ascending=False),
+        use_container_width=True, hide_index=True,
+        column_config={
+            "Shares": st.column_config.NumberColumn(format="%.4f"),
+            "Average cost": st.column_config.NumberColumn(format="$%.2f"),
+            "Last price": st.column_config.NumberColumn(format="$%.2f"),
+            "Market value": st.column_config.NumberColumn(format="$%.2f"),
+            "Unrealized P/L": st.column_config.NumberColumn(format="$%.2f"),
+        },
+    )
+else:
+    st.info("The combined strategy currently holds no stocks. It will wait for qualifying buy signals.")
+
+with st.expander("Watchlist, strategy and operating notes"):
+    st.write("The 30-company list is a curated mid-cap candidate universe. Company size changes over time, so the list is not a guarantee that every company currently meets the conventional $2B-$10B market-cap range.")
+    st.dataframe(pd.DataFrame(COMPANIES), use_container_width=True, hide_index=True)
+    st.markdown("""
+**Decision process**
+- Technical indicators and recent news are scored separately.
+- The combined score uses the configured technical/news weighting.
+- The combined paper portfolio buys only when the combined signal is BUY or STRONG_BUY.
+- It sells on SELL, STRONG_EXIT, stop-loss, or take-profit conditions.
+- Position size is capped as a fraction of portfolio equity; the watchlist is not bought wholesale.
+- Auto-scan runs only while this dashboard is open and active. It is not a background trading service.
+- All orders are simulated. No broker account or real-money execution is connected.
+""")
+
+errors = (snapshot or {}).get("errors", [])
+if errors:
+    with st.expander(f"Data errors ({len(errors)})"):
+        st.dataframe(pd.DataFrame(errors), use_container_width=True, hide_index=True)
+
+st.caption("Research and paper-trading software only. Market data/news can be delayed, incomplete, or unavailable. A scan is not a recommendation to trade.")
