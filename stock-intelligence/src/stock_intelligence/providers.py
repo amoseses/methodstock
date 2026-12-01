@@ -5,13 +5,16 @@ import pandas as pd
 import yfinance as yf
 from .config import settings
 
+
 class ProviderError(RuntimeError):
     pass
+
 
 def _utc_iso(dt):
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
 
 class MarketData:
     def history(self, ticker: str, period="3mo", interval="1d") -> pd.DataFrame:
@@ -42,9 +45,9 @@ class MarketData:
         rows = r.json().get("bars", [])
         if not rows:
             raise ProviderError(f"No Alpaca bars returned for {ticker}")
-        df = pd.DataFrame(rows).rename(columns={"t":"timestamp","o":"open","h":"high","l":"low","c":"close","v":"volume"})
+        df = pd.DataFrame(rows).rename(columns={"t": "timestamp", "o": "open", "h": "high", "l": "low", "c": "close", "v": "volume"})
         df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
-        return df.set_index("timestamp")[["open","high","low","close","volume"]].astype(float)
+        return df.set_index("timestamp")[["open", "high", "low", "close", "volume"]].astype(float)
 
     def market_metadata(self, ticker):
         try:
@@ -57,16 +60,74 @@ class MarketData:
         except Exception:
             return {"market_cap": None, "avg_volume": None, "name": ticker}
 
+
 class NewsData:
     def fetch(self, ticker: str, limit=30):
         provider = settings.news_provider
-        if provider == "none":
+        if provider in ("none", "off", "disabled"):
             return []
+        if provider in ("yahoo", "yfinance"):
+            return self._yahoo_news(ticker, limit)
         if provider == "alpaca":
             return self._alpaca_news(ticker, limit)
         if provider == "finnhub":
             return self._finnhub_news(ticker)
         raise ProviderError(f"Unknown NEWS_PROVIDER={provider}")
+
+    def _yahoo_news(self, ticker, limit):
+        """Fetch recent Yahoo Finance headlines through yfinance; no API key required."""
+        try:
+            raw_articles = yf.Ticker(ticker).news or []
+        except Exception as exc:
+            raise ProviderError(f"Yahoo Finance news request failed for {ticker}: {exc}") from exc
+
+        articles = []
+        for item in raw_articles[:limit]:
+            # yfinance has returned both a legacy flat schema and a newer nested schema.
+            content = item.get("content") if isinstance(item.get("content"), dict) else item
+            headline = content.get("title") or item.get("title") or ""
+            if not headline:
+                continue
+
+            published = (
+                content.get("pubDate")
+                or content.get("publishedAt")
+                or item.get("published_at")
+                or ""
+            )
+            if not published:
+                timestamp = (
+                    content.get("providerPublishTime")
+                    or item.get("providerPublishTime")
+                    or item.get("published_at")
+                )
+                if isinstance(timestamp, (int, float)):
+                    published = datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+
+            canonical = content.get("canonicalUrl") or item.get("canonicalUrl") or {}
+            if isinstance(canonical, dict):
+                url = canonical.get("url", "")
+            else:
+                url = str(canonical or "")
+            url = url or content.get("url") or item.get("link") or ""
+
+            provider = content.get("provider") or item.get("provider") or {}
+            source = (
+                provider.get("displayName", "")
+                if isinstance(provider, dict)
+                else str(provider)
+            ) or item.get("publisher") or "Yahoo Finance"
+
+            articles.append({
+                "ticker": ticker,
+                "headline": headline,
+                "summary": content.get("summary") or item.get("summary") or "",
+                "source": source,
+                "url": url,
+                "published_at": published,
+                "id": content.get("id") or item.get("id") or "",
+            })
+        return articles
 
     def _alpaca_news(self, ticker, limit):
         if not settings.alpaca_key or not settings.alpaca_secret:
