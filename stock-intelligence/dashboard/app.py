@@ -68,6 +68,7 @@ with st.sidebar:
     st.write(f"Technical weight: {settings.combined_tech_weight:.0%}")
     st.write(f"News weight: {1 - settings.combined_tech_weight:.0%}")
     st.caption("Simulated orders only. No brokerage is connected.")
+    st.caption("Price indicators use daily candles; this is periodic scanning, not tick-by-tick trading.")
 
 snapshot = load_snapshot()
 if auto_scan:
@@ -215,6 +216,26 @@ if positions:
     )
 else:
     st.info("The combined strategy currently holds no stocks. It will wait for qualifying buy signals.")
+
+trade_path = Path(settings.reports_dir) / "trades.csv"
+if trade_path.exists():
+    try:
+        trade_frame = pd.read_csv(trade_path)
+        if not trade_frame.empty and "portfolio" in trade_frame.columns:
+            combined_trades = trade_frame[trade_frame["portfolio"] == "combined"].head(25)
+            if not combined_trades.empty:
+                st.subheader("Recent simulated trades")
+                st.dataframe(
+                    combined_trades[["traded_at", "ticker", "side", "shares", "price", "reason"]],
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Shares": st.column_config.NumberColumn(format="%.4f"),
+                        "price": st.column_config.NumberColumn(format="$%.2f"),
+                    },
+                )
+    except (OSError, ValueError, KeyError):
+        st.caption("Trade history is not available yet.")
 
 with st.expander("Watchlist, strategy and operating notes"):
     st.write("The 30-company list is a curated mid-cap candidate universe. Company size changes over time, so the list is not a guarantee that every company currently meets the conventional $2B-$10B market-cap range.")
