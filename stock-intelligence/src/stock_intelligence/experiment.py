@@ -37,7 +37,8 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
     try:
         for row in sorted(observations, key=lambda x: x["timestamp"]):
             stamp = row["timestamp"]
-            now = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if "session_index" not in row:
+                raise ValueError("Every observation requires session_index (one integer per exchange session).")
             for name, portfolio in portfolios.items():
                 decision = strategy_decision(row, name)
                 combined = 0.60 * float(row["technical_score"]) + 0.40 * float(row["news_score"])
@@ -47,16 +48,16 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                     "decision": decision, "news_status": row.get("news_status"),
                     "articles": row.get("articles", []),
                     "technical_inputs": row.get("technical_inputs", {})})
-                exits = {q["symbol"]: q for q in row.get("exit_quotes", [])}
+                current_quotes = {q["symbol"]: q for q in row.get("option_quotes", [])}
+                current_quotes.update({q["symbol"]: q for q in row.get("exit_quotes", [])})
                 for symbol, position in list(portfolio.positions.items()):
-                    quote = exits.get(symbol)
+                    quote = current_quotes.get(symbol)
                     if quote:
-                        opened = datetime.fromisoformat(position["opened_at"].replace("Z", "+00:00"))
-                        session_index = row.get("session_index")
-                        opened_index = position.get("opened_session_index")
-                        if session_index is not None and opened_index is not None and int(session_index) - int(opened_index) >= holding_sessions:
-                            trade = portfolio.close_long(symbol, quote["bid"], stamp, "holding_period_exit")
-                            logger.log_trade(trade, position)
+                        position["last_bid"] = float(quote["bid"])
+                    opened_index = position.get("opened_session_index")
+                    if quote and int(row["session_index"]) - int(opened_index) >= holding_sessions:
+                        trade = portfolio.close_long(symbol, quote["bid"], stamp, "holding_period_exit")
+                        logger.log_trade(trade, position)
                 desired = decision.lower()
                 if desired in ("call", "put"):
                     for contract in row.get("option_quotes", []):
