@@ -25,11 +25,11 @@ class OptionsPortfolio:
             for s, p in self.positions.items()
         )
 
-    def open_long(self, contract, contracts=1, timestamp=None):
+    def open_long(self, contract, contracts=1, timestamp=None, session_index=None):
         symbol, ask = contract["symbol"], float(contract["ask"])
         if ask <= 0 or contracts <= 0:
             raise ValueError("Ask and contract quantity must be positive.")
-        if symbol in self.positions or len(self.positions) >= self.max_open_positions:
+        if (symbol in self.positions or any(p.get("underlying") == contract.get("underlying") for p in self.positions.values())\n                or len(self.positions) >= self.max_open_positions):
             return None
         fill = ask * (1 + self.slippage_bps / 10_000)
         budget = min(self.cash, self.equity() * self.max_position_fraction)
@@ -42,7 +42,7 @@ class OptionsPortfolio:
         stamp = timestamp or datetime.now(timezone.utc).isoformat()
         self.positions[symbol] = {**contract, "contracts": quantity,
             "entry_price": fill, "last_bid": float(contract["bid"]),
-            "opened_at": stamp, "entry_fees": fees}
+            "opened_at": stamp, "opened_session_index": session_index, "entry_fees": fees}
         trade = {"timestamp": stamp, "portfolio": self.name, "symbol": symbol,
             "underlying": contract.get("underlying"), "side": "BUY_TO_OPEN",
             "contracts": quantity, "fill_price": fill, "fees": fees,
