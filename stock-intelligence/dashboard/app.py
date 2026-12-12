@@ -14,6 +14,8 @@ from streamlit_autorefresh import st_autorefresh
 
 from stock_intelligence.config import settings
 from stock_intelligence.pipeline import run_scan
+from stock_intelligence.experiment import run_experiment
+from stock_intelligence.statistical_analysis import compare_strategies, maximum_drawdown
 from stock_intelligence.universe import COMPANIES
 
 st.set_page_config(page_title="Stock Intelligence", page_icon="📈", layout="wide")
@@ -283,3 +285,67 @@ if errors:
         st.dataframe(pd.DataFrame(errors), use_container_width=True, hide_index=True)
 
 st.caption("Research and paper-trading software only. Market data/news can be delayed, incomplete, or unavailable. A scan is not a recommendation to trade.")
+
+
+st.divider()
+st.markdown('<div class="section-label">04 / AP Research options experiment</div>', unsafe_allow_html=True)
+st.subheader("Options research workbench")
+st.warning(
+    "Research mode only. This workbench does not submit orders. It requires timestamped "
+    "option quotes and point-in-time news observations. Current stock prices or current "
+    "option chains cannot reconstruct historical Q1 2027 trades."
+)
+with st.expander("Experiment protocol and data requirements"):
+    st.markdown("""
+    - Independent portfolios: news-only, technical-only, and 60/40 combined.
+    - Signal thresholds: +25 for long calls, -25 for long puts, otherwise hold.
+    - Long options only; entry at ask and exit at bid.
+    - Option observations must identify the exact contract and quote timestamp.
+    - See the repository files OPTIONS_RESEARCH_PROTOCOL.md and RESEARCH_OBSERVATION_SCHEMA.md.
+    """)
+uploaded_observations = st.file_uploader(
+    "Upload timestamped research observations (JSON array)",
+    type=["json"],
+    help="Use the documented schema. Do not upload fabricated or illustrative values as research data.",
+)
+research_capital = st.number_input("Starting capital per strategy ($)", min_value=1000, value=10000, step=1000)
+if uploaded_observations is not None and st.button("Run options experiment", type="primary"):
+    try:
+        observation_rows = json.loads(uploaded_observations.getvalue().decode("utf-8"))
+        if not isinstance(observation_rows, list) or not observation_rows:
+            raise ValueError("The uploaded JSON must be a non-empty array of observations.")
+        research_db = str(Path(settings.database_path).with_name("options_research.sqlite3"))
+        with st.spinner("Running three independent options portfolios..."):
+            research_portfolios, research_equity_rows = run_experiment(
+                observation_rows, research_db, starting_cash=float(research_capital)
+            )
+        equity_frame = pd.DataFrame(research_equity_rows)
+        if equity_frame.empty:
+            st.info("No portfolio observations were produced.")
+        else:
+            metric_frame, test_frame = compare_strategies(equity_frame)
+            st.markdown("**Strategy performance**")
+            st.dataframe(metric_frame, use_container_width=True, hide_index=True)
+            st.markdown("**Paired statistical comparisons**")
+            st.dataframe(test_frame, use_container_width=True, hide_index=True)
+            st.line_chart(
+                equity_frame.pivot(index="timestamp", columns="strategy", values="equity")
+            )
+            st.caption(
+                "Results reflect only the uploaded observations and the simulator assumptions. "
+                "Inspect missing exits, open positions, quote quality, and aligned sample sizes."
+            )
+    except Exception as exc:
+        st.error(f"Research experiment failed: {exc}")
+
+research_report_dir = Path(settings.reports_dir) / "research"
+if research_report_dir.exists():
+    for report_name in ("research_events.csv", "option_trades.csv"):
+        report_file = research_report_dir / report_name
+        if report_file.exists():
+            st.download_button(
+                f"Download {report_name}",
+                data=report_file.read_bytes(),
+                file_name=report_name,
+                mime="text/csv",
+            )
