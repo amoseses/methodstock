@@ -329,7 +329,7 @@ if uploaded_observations is not None and st.button("Run options experiment", typ
             st.markdown("**Paired statistical comparisons**")
             st.dataframe(test_frame, use_container_width=True, hide_index=True)
             st.line_chart(
-                equity_frame.pivot(index="timestamp", columns="strategy", values="equity")
+                equity_frame.sort_values("timestamp").drop_duplicates(["timestamp", "strategy"], keep="last").pivot(index="timestamp", columns="strategy", values="equity")
             )
             st.caption(
                 "Results reflect only the uploaded observations and the simulator assumptions. "
