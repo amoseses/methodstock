@@ -1,7 +1,7 @@
 """Run three comparable strategies from supplied point-in-time observations."""
 from datetime import datetime
 from .options_simulator import OptionsPortfolio
-from .research_logger import ResearchLogger
+from .research_logger import ResearchLogger\nfrom .config import settings
 
 STRATEGIES = ("news", "technical", "combined")
 
@@ -51,21 +51,21 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                     quote = exits.get(symbol)
                     if quote:
                         opened = datetime.fromisoformat(position["opened_at"].replace("Z", "+00:00"))
-                        if (now - opened).days >= holding_sessions:
+                        session_index = row.get("session_index")\n                        opened_index = position.get("opened_session_index")\n                        if session_index is not None and opened_index is not None and int(session_index) - int(opened_index) >= holding_sessions:
                             trade = portfolio.close_long(symbol, quote["bid"], stamp, "holding_period_exit")
                             logger.log_trade(trade, position)
                 desired = decision.lower()
                 if desired in ("call", "put"):
                     for contract in row.get("option_quotes", []):
                         if contract.get("option_type") == desired:
-                            trade = portfolio.open_long(contract, 1, stamp)
+                            trade = portfolio.open_long(contract, 1, stamp, row.get("session_index"))
                             if trade:
                                 logger.log_trade(trade, contract)
                                 break
                 equity_rows.append({"timestamp": stamp, "strategy": name,
                     "cash": portfolio.cash, "equity": portfolio.equity(),
                     "open_positions": len(portfolio.positions)})
-        logger.export_csv("reports/research")
+        logger.export_csv(str(__import__("pathlib").Path(settings.reports_dir) / "research"))
     finally:
         logger.close()
     return portfolios, equity_rows
