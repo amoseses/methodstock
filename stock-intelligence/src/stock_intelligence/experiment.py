@@ -1,7 +1,8 @@
 """Run three comparable strategies from supplied point-in-time observations."""
 from datetime import datetime
 from .options_simulator import OptionsPortfolio
-from .research_logger import ResearchLogger\nfrom .config import settings
+from .research_logger import ResearchLogger
+from .config import settings
 
 STRATEGIES = ("news", "technical", "combined")
 
@@ -23,9 +24,9 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
 
     Each row requires timestamp, ticker, technical_score, news_score,
     option_quotes, and optionally exit_quotes, articles and news_status.
-    Exit quotes must identify the exact held option contract. Holding duration
-    is measured in elapsed calendar days here; callers should provide the
-    correct session-date exit observations and validate market calendars.
+    Exit quotes must identify the exact held option contract. A session_index
+    integer must increment once per exchange trading session; positions close
+    after holding_sessions have elapsed on that index.
     """
     if holding_sessions < 1:
         raise ValueError("holding_sessions must be at least one.")
@@ -51,7 +52,9 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                     quote = exits.get(symbol)
                     if quote:
                         opened = datetime.fromisoformat(position["opened_at"].replace("Z", "+00:00"))
-                        session_index = row.get("session_index")\n                        opened_index = position.get("opened_session_index")\n                        if session_index is not None and opened_index is not None and int(session_index) - int(opened_index) >= holding_sessions:
+                        session_index = row.get("session_index")
+                        opened_index = position.get("opened_session_index")
+                        if session_index is not None and opened_index is not None and int(session_index) - int(opened_index) >= holding_sessions:
                             trade = portfolio.close_long(symbol, quote["bid"], stamp, "holding_period_exit")
                             logger.log_trade(trade, position)
                 desired = decision.lower()
