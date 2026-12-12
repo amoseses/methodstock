@@ -29,7 +29,8 @@ class OptionsPortfolio:
         symbol, ask = contract["symbol"], float(contract["ask"])
         if ask <= 0 or contracts <= 0:
             raise ValueError("Ask and contract quantity must be positive.")
-        if (symbol in self.positions or any(p.get("underlying") == contract.get("underlying") for p in self.positions.values())\n                or len(self.positions) >= self.max_open_positions):
+        if (symbol in self.positions or any(p.get("underlying") == contract.get("underlying") for p in self.positions.values())
+                or len(self.positions) >= self.max_open_positions):
             return None
         fill = ask * (1 + self.slippage_bps / 10_000)
         budget = min(self.cash, self.equity() * self.max_position_fraction)
