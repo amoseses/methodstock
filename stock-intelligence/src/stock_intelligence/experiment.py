@@ -37,12 +37,27 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
     try:
         for row in sorted(observations, key=lambda x: x["timestamp"]):
             stamp = row["timestamp"]
+            signal_stamp = row["signal_timestamp"]
+            execution_time = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            signal_time = datetime.fromisoformat(signal_stamp.replace("Z", "+00:00"))
+            if signal_time >= execution_time:
+                raise ValueError("signal_timestamp must precede the option execution timestamp.")
+            for article in row.get("articles", []):
+                published = article.get("published_at")
+                if published and datetime.fromisoformat(published.replace("Z", "+00:00")) > signal_time:
+                    raise ValueError("News article publication occurs after signal_timestamp.")
+            for quote in row.get("option_quotes", []) + row.get("exit_quotes", []):
+                quote_stamp = quote.get("quote_timestamp")
+                if not quote_stamp:
+                    raise ValueError("Every option quote requires quote_timestamp.")
+                if datetime.fromisoformat(quote_stamp.replace("Z", "+00:00")) > execution_time:
+                    raise ValueError("Option quote timestamp cannot be after execution timestamp.")
             if "session_index" not in row:
                 raise ValueError("Every observation requires session_index (one integer per exchange session).")
             for name, portfolio in portfolios.items():
                 decision = strategy_decision(row, name)
                 combined = 0.60 * float(row["technical_score"]) + 0.40 * float(row["news_score"])
-                logger.log_signal({"event_timestamp": stamp, "ticker": row["ticker"],
+                logger.log_signal({"event_timestamp": signal_stamp, "ticker": row["ticker"],
                     "strategy": name, "technical_score": row["technical_score"],
                     "news_score": row["news_score"], "combined_score": combined,
                     "decision": decision, "news_status": row.get("news_status"),
