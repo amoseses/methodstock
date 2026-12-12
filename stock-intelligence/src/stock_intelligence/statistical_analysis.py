@@ -10,6 +10,9 @@ def daily_strategy_returns(equity):
     frame = equity.copy()
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
     frame = frame.sort_values("timestamp")
+    # A scan can contain many ticker rows per session; retain the final portfolio
+    # equity snapshot for each strategy/session before calculating daily returns.
+    frame = frame.drop_duplicates(subset=["timestamp", "strategy"], keep="last")
     frame["return"] = frame.groupby("strategy")["equity"].pct_change()
     return frame.dropna(subset=["return"])
 
