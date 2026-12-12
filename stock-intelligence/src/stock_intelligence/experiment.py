@@ -50,8 +50,9 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                 quote_stamp = quote.get("quote_timestamp")
                 if not quote_stamp:
                     raise ValueError("Every option quote requires quote_timestamp.")
-                if datetime.fromisoformat(quote_stamp.replace("Z", "+00:00")) > execution_time:
-                    raise ValueError("Option quote timestamp cannot be after execution timestamp.")
+                quote_time = datetime.fromisoformat(quote_stamp.replace("Z", "+00:00"))
+                if quote_time < signal_time or quote_time > execution_time:
+                    raise ValueError("Option quote timestamp must fall between signal and execution timestamps.")
             if "session_index" not in row:
                 raise ValueError("Every observation requires session_index (one integer per exchange session).")
             for name, portfolio in portfolios.items():
