@@ -9,3 +9,57 @@ def test_strategy_decisions_are_separate():
 def test_threshold_boundaries():
     assert strategy_decision({"news_score":25,"technical_score":0},"news") == "CALL"
     assert strategy_decision({"news_score":-25,"technical_score":0},"news") == "PUT"
+
+
+def test_runner_logs_and_closes_on_session_index(tmp_path):
+    from stock_intelligence.experiment import run_experiment
+    symbol = "TEST270212C00100000"
+    rows = [
+        {
+            "signal_timestamp": "2027-01-04T16:00:00-05:00",
+            "timestamp": "2027-01-05T10:00:00-05:00",
+            "session_index": 1,
+            "ticker": "TEST",
+            "technical_score": 0,
+            "news_score": 40,
+            "articles": [],
+            "option_quotes": [{
+                "symbol": symbol, "underlying": "TEST", "option_type": "call",
+                "bid": 1.90, "ask": 2.00,
+                "quote_timestamp": "2027-01-05T10:00:00-05:00"
+            }],
+        },
+        {
+            "signal_timestamp": "2027-01-11T16:00:00-05:00",
+            "timestamp": "2027-01-12T10:00:00-05:00",
+            "session_index": 6,
+            "ticker": "TEST",
+            "technical_score": 0,
+            "news_score": 0,
+            "articles": [],
+            "option_quotes": [],
+            "exit_quotes": [{
+                "symbol": symbol, "bid": 2.50,
+                "quote_timestamp": "2027-01-12T10:00:00-05:00"
+            }],
+        },
+    ]
+    portfolios, equity = run_experiment(rows, str(tmp_path / "research.sqlite3"))
+    assert "TEST" not in portfolios["news"].positions
+    assert any(t["side"] == "SELL_TO_CLOSE" for t in portfolios["news"].trades)
+    assert equity
+
+
+def test_runner_rejects_lookahead_news(tmp_path):
+    import pytest
+    from stock_intelligence.experiment import run_experiment
+    rows = [{
+        "signal_timestamp": "2027-01-04T16:00:00-05:00",
+        "timestamp": "2027-01-05T10:00:00-05:00",
+        "session_index": 1, "ticker": "TEST",
+        "technical_score": 0, "news_score": 40,
+        "articles": [{"headline": "future", "published_at": "2027-01-05T11:00:00-05:00"}],
+        "option_quotes": [],
+    }]
+    with pytest.raises(ValueError, match="after signal_timestamp"):
+        run_experiment(rows, str(tmp_path / "research.sqlite3"))
