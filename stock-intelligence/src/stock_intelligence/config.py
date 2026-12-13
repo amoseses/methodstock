@@ -51,7 +51,7 @@ class Settings:
     alpaca_feed: str = _setting("ALPACA_DATA_FEED", "iex")
     alpaca_options_feed: str = _setting("ALPACA_OPTIONS_FEED", "opra")
     alpaca_trading_base_url: str = _setting("ALPACA_TRADING_BASE_URL", "https://paper-api.alpaca.markets")
-    min_option_open_interest: int = _int("MIN_OPTION_OPEN_INTEREST", 1)
+    min_option_open_interest: int = _int("MIN_OPTION_OPEN_INTEREST", 100)
     finnhub_key: str = _setting("FINNHUB_API_KEY", "")
     min_market_cap: float = _float("MIN_MARKET_CAP", 2_000_000_000)
     max_market_cap: float = _float("MAX_MARKET_CAP", 10_000_000_000)
