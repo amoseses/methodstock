@@ -56,6 +56,7 @@ jobs:
           OPTION_SLIPPAGE_BPS: "5"
           OPTION_FEE_PER_CONTRACT: "0.65"
           OPTION_MAX_QUOTE_AGE_SECONDS: "900"
+          MIN_OPTION_OPEN_INTEREST: "100"
         run: python scripts/run_automated_research.py
 
       - name: Commit research records
