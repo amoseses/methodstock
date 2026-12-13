@@ -383,6 +383,24 @@ if live_research:
                 index="session_date", columns="strategy", values="equity", aggfunc="last"
             ).sort_index()
             st.line_chart(equity_chart)
+    for portfolio_item in research_portfolios:
+        positions = portfolio_item.get("open_positions", {})
+        if positions:
+            with st.expander(portfolio_item.get("name", "strategy").title() + " open positions"):
+                position_rows = []
+                for option_symbol, position in positions.items():
+                    position_rows.append({
+                        "option_symbol": option_symbol,
+                        "underlying": position.get("underlying"),
+                        "type": position.get("option_type"),
+                        "expiration": position.get("expiration"),
+                        "strike": position.get("strike"),
+                        "contracts": position.get("contracts"),
+                        "entry_price": position.get("entry_price"),
+                        "last_bid": position.get("last_bid"),
+                        "opened_session_index": position.get("opened_session_index"),
+                    })
+                st.dataframe(pd.DataFrame(position_rows), use_container_width=True, hide_index=True)
     if live_research.get("latest_signals"):
         st.markdown("**Latest standardized signals**")
         st.dataframe(pd.DataFrame(live_research["latest_signals"]), use_container_width=True, hide_index=True)
