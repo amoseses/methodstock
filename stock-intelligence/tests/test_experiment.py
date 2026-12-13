@@ -95,9 +95,11 @@ def test_portfolio_state_survives_scheduled_runs_and_duplicate_is_blocked(tmp_pa
             "quote_timestamp": "2027-01-05T09:59:00-05:00"
         }],
     }]
-    second_portfolios, _ = run_experiment(second, database, run_key="2027-01-05")
+    second_portfolios, equity_history = run_experiment(second, database, run_key="2027-01-05")
     assert symbol in second_portfolios["news"].positions
     assert second_portfolios["news"].positions[symbol]["last_bid"] == 2.0
+    # Three strategy baselines plus two daily observations for each strategy.
+    assert len(equity_history) == 9
 
     with pytest.raises(ValueError, match="already completed"):
         run_experiment(second, database, run_key="2027-01-05")
