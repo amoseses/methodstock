@@ -96,12 +96,12 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                     if quote:
                         position["last_bid"] = float(quote["bid"])
                     opened_index = position.get("opened_session_index")
-                    if quote and opened_index is not None and int(row["session_index"]) - int(opened_index) >= holding_sessions:
+                    if quote and (row.get("force_exit", False) or (opened_index is not None and int(row["session_index"]) - int(opened_index) >= holding_sessions)):
                         trade = portfolio.close_long(symbol, quote["bid"], stamp, "five_session_exit")
                         if trade:
                             logger.log_trade(trade, position)
                 desired = decision.lower()
-                if desired in ("call", "put"):
+                if desired in ("call", "put") and not row.get("force_exit", False):
                     candidates = [c for c in row.get("option_quotes", [])
                                   if c.get("option_type") == desired]
                     if candidates:
