@@ -63,3 +63,41 @@ def test_runner_rejects_lookahead_news(tmp_path):
     }]
     with pytest.raises(ValueError, match="after signal_timestamp"):
         run_experiment(rows, str(tmp_path / "research.sqlite3"))
+
+
+def test_portfolio_state_survives_scheduled_runs_and_duplicate_is_blocked(tmp_path):
+    import pytest
+    from stock_intelligence.experiment import run_experiment
+    database = str(tmp_path / "persistent.sqlite3")
+    symbol = "TEST270212C00100000"
+    first = [{
+        "signal_timestamp": "2027-01-04T09:40:00-05:00",
+        "timestamp": "2027-01-04T10:00:00-05:00",
+        "session_index": 1, "ticker": "TEST",
+        "technical_score": 0, "news_score": 50,
+        "option_quotes": [{
+            "symbol": symbol, "underlying": "TEST", "option_type": "call",
+            "bid": 1.90, "ask": 2.00,
+            "quote_timestamp": "2027-01-04T09:59:00-05:00"
+        }],
+    }]
+    first_portfolios, _ = run_experiment(first, database, run_key="2027-01-04")
+    assert symbol in first_portfolios["news"].positions
+
+    second = [{
+        "signal_timestamp": "2027-01-05T09:40:00-05:00",
+        "timestamp": "2027-01-05T10:00:00-05:00",
+        "session_index": 2, "ticker": "TEST",
+        "technical_score": 0, "news_score": 0,
+        "option_quotes": [{
+            "symbol": symbol, "underlying": "TEST", "option_type": "call",
+            "bid": 2.00, "ask": 2.10,
+            "quote_timestamp": "2027-01-05T09:59:00-05:00"
+        }],
+    }]
+    second_portfolios, _ = run_experiment(second, database, run_key="2027-01-05")
+    assert symbol in second_portfolios["news"].positions
+    assert second_portfolios["news"].positions[symbol]["last_bid"] == 2.0
+
+    with pytest.raises(ValueError, match="already completed"):
+        run_experiment(second, database, run_key="2027-01-05")
