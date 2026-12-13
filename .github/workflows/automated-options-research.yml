@@ -1,0 +1,70 @@
+name: Automated options paper research
+
+on:
+  schedule:
+    # 11:00 a.m. ET in winter / noon ET in summer (UTC schedule).
+    # The collector checks the NYSE calendar and exits on holidays/closed sessions.
+    - cron: "0 15 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: methodstock-options-paper-collector
+  cancel-in-progress: false
+
+jobs:
+  collect-and-simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/options-experiment
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: stock-intelligence/dashboard/requirements.txt
+
+      - name: Install dependencies
+        working-directory: stock-intelligence
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r dashboard/requirements.txt -r requirements-research.txt
+
+      - name: Run scheduled collection and paper simulation
+        working-directory: stock-intelligence
+        env:
+          PYTHONPATH: src
+          NEWS_PROVIDER: finnhub
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_OPTIONS_FEED: ${{ vars.ALPACA_OPTIONS_FEED || 'opra' }}
+          DATABASE_PATH: data/research/research.sqlite3
+          REPORTS_DIR: reports
+          PAPER_STARTING_CASH: "10000"
+          MAX_POSITION_FRACTION: "0.05"
+          MAX_OPEN_POSITIONS: "10"
+          OPTION_SLIPPAGE_BPS: "5"
+          OPTION_FEE_PER_CONTRACT: "0.65"
+          OPTION_MAX_QUOTE_AGE_SECONDS: "900"
+        run: python scripts/run_automated_research.py
+
+      - name: Commit research records
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stock-intelligence/data/research stock-intelligence/reports/research
+          if ! git diff --cached --quiet; then
+            git commit -m "Record scheduled options paper research data"
+            git push origin research/options-experiment
+          else
+            echo "No research data changed."
+          fi
