@@ -375,6 +375,14 @@ if live_research:
         item = next((x for x in research_portfolios if x.get("name") == strategy_name), {})
         col.metric(strategy_name.title() + " portfolio", "$" + format(item.get("equity", 0), ",.2f"), ("{:+.2f}%".format(item.get("return_pct", 0))))
         col.caption("Cash: $" + format(item.get("cash", 0), ",.2f") + " · Open option positions: " + str(len(item.get("open_positions", {}))))
+    if live_research.get("equity_history"):
+        st.markdown("**Portfolio equity history**")
+        history_frame = pd.DataFrame(live_research["equity_history"])
+        if {"session_date", "strategy", "equity"}.issubset(history_frame.columns):
+            equity_chart = history_frame.pivot_table(
+                index="session_date", columns="strategy", values="equity", aggfunc="last"
+            ).sort_index()
+            st.line_chart(equity_chart)
     if live_research.get("latest_signals"):
         st.markdown("**Latest standardized signals**")
         st.dataframe(pd.DataFrame(live_research["latest_signals"]), use_container_width=True, hide_index=True)
