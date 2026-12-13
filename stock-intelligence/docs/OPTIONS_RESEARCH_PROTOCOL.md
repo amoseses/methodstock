@@ -30,7 +30,7 @@ GitHub Actions is scheduled weekdays at 15:00 UTC and checks the NYSE calendar. 
 - Exit after five NYSE sessions using the exact held option symbol.
 - Long calls and long puts only; standard 100-share multiplier assumed.
 
-The current Alpaca snapshot schema does not guarantee open-interest data, so no minimum OI filter is claimed. OPRA requires account entitlement; indicative data may be delayed/modified. Missing exit quotes leave positions open and marked at the last valid bid.
+A separate Alpaca contract metadata request verifies a 100 multiplier, 100-share size, a single standard equity deliverable matching the underlying, and open interest >=1 with a recent date no later than the signal cutoff. OPRA requires account entitlement; indicative data may be delayed/modified. Missing exit quotes leave positions open and marked at the last valid bid.
 
 ## Analysis
 Primary comparison: paired daily net returns for news-only versus technical-only. Secondary metrics: mean daily return, daily volatility, positive-day frequency, cumulative return, maximum drawdown, and combined-strategy outcomes. Report paired t-test and Wilcoxon results with paired sample sizes. The quarter may have low statistical power.
