@@ -64,8 +64,10 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                 if not published:
                     raise ValueError("Research articles require publication timestamps.")
                 article_time = datetime.fromisoformat(published.replace("Z", "+00:00"))
-                if article_time.tzinfo is None or article_time > signal_time:
-                    raise ValueError("News article publication must be timezone-aware and no later than signal_timestamp.")
+                if article_time.tzinfo is None:
+                    raise ValueError("News article publication timestamp must include a UTC offset.")
+                if article_time > signal_time:
+                    raise ValueError("News article publication occurs after signal_timestamp.")
             for quote in row.get("option_quotes", []) + row.get("exit_quotes", []):
                 quote_stamp = quote.get("quote_timestamp")
                 if not quote_stamp:
