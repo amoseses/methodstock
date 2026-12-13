@@ -16,7 +16,7 @@ All scores are bounded to -100 through +100. A score >= +25 buys an eligible lon
 Freeze the candidate universe before Q1 with `python scripts/freeze_research_universe.py`. Criteria: market cap USD 2B–10B inclusive and average daily volume >=200,000. Save `data/research/universe.json`; do not re-screen or replace tickers during the quarter.
 
 ## Automated collection
-GitHub Actions is scheduled weekdays at 15:00 UTC and checks the NYSE calendar. The signal cutoff is 20 minutes before the execution collection time. Technical scores use completed daily bars only. News articles must have timezone-aware publication times no later than the signal cutoff. Option quotes must be after the signal cutoff, before execution, and no older than 900 seconds.
+GitHub Actions attempts collection hourly on weekdays from 15:00 through 19:00 UTC and checks the NYSE calendar. The first successful collection per session is retained; later attempts are idempotent no-ops. The signal cutoff is 20 minutes before the execution collection time. Technical scores use completed daily bars only. News articles must have timezone-aware publication times no later than the signal cutoff. Option quotes must be after the signal cutoff, before execution, and no older than 900 seconds.
 
 ## Options and paper execution
 - 30–45 calendar DTE.
