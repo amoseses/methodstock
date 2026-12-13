@@ -241,7 +241,7 @@ def collect_and_run():
     from .statistical_analysis import compare_strategies, maximum_drawdown
     equity_frame = pd.DataFrame(equity_rows)
     if not equity_frame.empty:
-        # One closing snapshot per strategy/session; intraday ticker observations
+        # One final collection-time snapshot per strategy/session; per-ticker observations
         # are not treated as independent daily returns.
         equity_frame["session_date"] = pd.to_datetime(equity_frame["timestamp"], utc=True).dt.tz_convert(NY).dt.date.astype(str)
         equity_frame = equity_frame.sort_values("timestamp").drop_duplicates(
