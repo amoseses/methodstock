@@ -78,8 +78,11 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
             if "session_index" not in row:
                 raise ValueError("Every observation requires session_index from the exchange calendar.")
 
-            combined = combined_score(row["technical_score"], row["news_score"],
-                                      settings.combined_tech_weight)
+            combined = (
+                combined_score(row["technical_score"], row["news_score"],
+                               settings.combined_tech_weight)
+                if row.get("news_available", True) else None
+            )
             for name, portfolio in portfolios.items():
                 decision = strategy_decision(row, name)
                 logger.log_signal({
