@@ -136,12 +136,13 @@ def _collect_chain(options, ticker, signal_cutoff, existing_symbols):
         }
         if symbol in existing_symbols:
             exits.append(enriched)
+        delta = float(quote["delta"]) if quote.get("delta") is not None else float("nan")
         if (
             30 <= dte <= 45
-            and quote.get("delta") is not None
-            and ((kind == "call" and float(quote["delta"]) > 0)
-                 or (kind == "put" and float(quote["delta"]) < 0))
-            and abs(abs(float(quote["delta"])) - 0.50) <= 0.10
+            and math.isfinite(delta)
+            and ((kind == "call" and delta > 0)
+                 or (kind == "put" and delta < 0))
+            and abs(abs(delta) - 0.50) <= 0.10
             and enriched["spread_pct"] <= 0.20
             and oi_is_current_asof
             and int(oi) >= settings.min_option_open_interest
