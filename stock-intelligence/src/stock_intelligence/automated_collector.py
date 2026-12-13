@@ -205,9 +205,12 @@ def collect_and_run():
         equity_frame["session_date"] = pd.to_datetime(equity_frame["timestamp"], utc=True).dt.tz_convert(NY).dt.date.astype(str)
         equity_frame = equity_frame.sort_values("timestamp").drop_duplicates(
             ["session_date", "strategy"], keep="last")
+    metric_input = equity_frame[["session_date", "strategy", "equity"]].rename(
+        columns={"session_date": "timestamp"}
+    ) if not equity_frame.empty else pd.DataFrame()
     metrics, comparisons = compare_strategies(
-        equity_frame.rename(columns={"session_date": "timestamp"})
-    ) if not equity_frame.empty else (pd.DataFrame(), pd.DataFrame())
+        metric_input
+    ) if not metric_input.empty else (pd.DataFrame(), pd.DataFrame())
     equity_frame.to_csv(RESEARCH_DIR / "equity_curve.csv", index=False)
     metrics.to_csv(RESEARCH_DIR / "strategy_metrics.csv", index=False)
     comparisons.to_csv(RESEARCH_DIR / "paired_tests.csv", index=False)
