@@ -28,6 +28,8 @@ Under **Settings → Secrets and variables → Actions → Variables**, create:
 
 The indicative feed is delayed/modified and must be reported as a limitation. An OPRA value without entitlement will cause the data request to fail. Confirm the feed with a manual test run.
 
+The contract metadata lookup uses the Alpaca paper Trading API base URL by default. If your credentials require a different API base, set the repository variable `ALPACA_TRADING_BASE_URL`; the current implementation only performs read-only contract metadata requests and never submits orders.
+
 ## Enable workflow write permissions
 Under **Settings → Actions → General → Workflow permissions**, allow GitHub Actions to read and write repository contents. The collector must commit the research database and outputs to `research/options-experiment`. If repository policy prohibits write permissions, the scheduled commit step will fail and persistent state will not be retained.
 
