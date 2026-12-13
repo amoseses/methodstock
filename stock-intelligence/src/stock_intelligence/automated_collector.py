@@ -75,8 +75,11 @@ def _valid_quote_time(value):
         return None
 
 
-def _collect_chain(options, ticker, signal_cutoff, execution_time, existing_symbols):
+def _collect_chain(options, ticker, signal_cutoff, existing_symbols):
     chain = options.snapshots(ticker)
+    # Timestamp after the response arrives so every returned quote is no later
+    # than the observation's declared execution time.
+    execution_time = datetime.now(timezone.utc)
     entries, exits = [], []
     for snapshot in chain:
         symbol = snapshot.get("symbol")
@@ -103,7 +106,7 @@ def _collect_chain(options, ticker, signal_cutoff, execution_time, existing_symb
             if delta_distance <= 0.10 and enriched["spread_pct"] <= 0.20:
                 entries.append(enriched)
     entries.sort(key=lambda q: (abs(abs(float(q["delta"])) - 0.50), q["spread_pct"]))
-    return entries, exits
+    return entries, exits, execution_time
 
 
 def collect_and_run():
@@ -133,8 +136,8 @@ def collect_and_run():
     tickers, universe = load_frozen_universe()
     # Signals are frozen at a cutoff 20 minutes before execution to accommodate
     # indicative option quotes that may be delayed by up to 15 minutes.
-    execution_time = datetime.now(timezone.utc)
-    signal_cutoff = execution_time - timedelta(minutes=20)
+    collection_started = datetime.now(timezone.utc)
+    signal_cutoff = collection_started - timedelta(minutes=20)
     market, news_provider = MarketData(), NewsData()
     options = AlpacaOptionsData()
     observations, errors = [], []
@@ -153,13 +156,13 @@ def collect_and_run():
             tech = score_technical(frame)
             raw_articles = news_provider.fetch(ticker, as_of=signal_cutoff)
             news = score_news(raw_articles, as_of=signal_cutoff)
-            entries, exits = _collect_chain(
-                options, ticker, signal_cutoff, execution_time, set(saved_positions)
+            entries, exits, quote_collected_at = _collect_chain(
+                options, ticker, signal_cutoff, set(saved_positions)
             )
             # Keep the actual cutoff and provider timestamps in every row.
             observations.append({
                 "signal_timestamp": signal_cutoff.isoformat(),
-                "timestamp": execution_time.isoformat(),
+                "timestamp": quote_collected_at.isoformat(),
                 "session_index": session_index,
                 "force_exit": force_exit,
                 "ticker": ticker,
@@ -185,6 +188,7 @@ def collect_and_run():
 
     if not observations:
         raise RuntimeError("No valid research observations collected: " + json.dumps(errors[:5]))
+    execution_time = datetime.now(timezone.utc)
     observations_path = RESEARCH_DIR / "observations" / f"{run_key}.json"
     observations_path.parent.mkdir(parents=True, exist_ok=True)
     observations_path.write_text(json.dumps(observations, indent=2, default=str))
