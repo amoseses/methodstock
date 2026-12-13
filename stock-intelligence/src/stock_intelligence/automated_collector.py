@@ -292,6 +292,7 @@ def collect_and_run():
         } for row in observations],
         "metrics": metrics.to_dict(orient="records"),
         "paired_tests": comparisons.to_dict(orient="records"),
+        "equity_history": equity_frame.to_dict(orient="records"),
     }
     (RESEARCH_DIR / "latest_research.json").write_text(json.dumps(latest, indent=2, default=str))
     return latest
