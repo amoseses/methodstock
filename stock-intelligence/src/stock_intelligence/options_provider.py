@@ -124,10 +124,17 @@ class AlpacaOptionsData:
             return None
         if bid < 0 or ask <= 0 or ask < bid:
             return None
+        bid_size = quote.get("bs", quote.get("bid_size"))
+        ask_size = quote.get("as", quote.get("ask_size"))
+        if bid_size is not None and float(bid_size) <= 0:
+            return None
+        if ask_size is not None and float(ask_size) <= 0:
+            return None
         stamp = quote.get("t") or quote.get("timestamp")
         if not stamp:
             return None
         return {"symbol": snapshot.get("symbol"), "bid": bid, "ask": ask,
+                "bid_size": bid_size, "ask_size": ask_size,
                 "mid": (bid + ask) / 2, "quote_timestamp": stamp,
                 "delta": greeks.get("delta"),
                 # Alpaca's documented option snapshot schema does not promise open interest.
