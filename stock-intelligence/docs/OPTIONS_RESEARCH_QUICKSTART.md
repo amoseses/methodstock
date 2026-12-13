@@ -74,7 +74,7 @@ If the GitHub repository is private, the dashboard's raw-content URL must be rep
 ## Limits
 
 - The sample is frozen using current market metadata from Yahoo Finance before the quarter.
-- The options quote endpoint is paired with Alpaca contract metadata; new entries require open interest >=1, a recent OI date, and a verified standard 100-share deliverable.
+- The options quote endpoint is paired with Alpaca contract metadata; new entries require open interest >=100, a recent OI date, and a verified standard 100-share deliverable.
 - OPRA data requires entitlement; indicative feed is delayed/modified.
 - Missing exit quotes leave positions open and marked at the last valid bid.
 - Q1 is a short period; significance tests may have low power.
