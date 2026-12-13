@@ -24,19 +24,20 @@ class AlpacaOptionsData:
             raise OptionsDataError(f"Alpaca options request failed ({response.status_code}): {response.text[:300]}")
         return response.json()
 
-    def snapshots(self, underlying, limit=1000):
+    def snapshots(self, underlying, limit=1000, max_total=10000):
+        """Fetch paginated option-chain snapshots, capped to protect API usage."""
         output, token = [], None
+        page_limit = min(max(int(limit), 1), 1000)
         while True:
-            params = {"limit": min(max(int(limit), 1), 1000),
-                      "feed": settings.alpaca_options_feed}
+            params = {"limit": page_limit, "feed": settings.alpaca_options_feed}
             if token:
                 params["page_token"] = token
             payload = self._get(f"/v1beta1/options/snapshots/{underlying.upper()}", params)
             output.extend([{"symbol": symbol, **snapshot}
                            for symbol, snapshot in payload.get("snapshots", {}).items()])
             token = payload.get("next_page_token")
-            if not token or len(output) >= limit:
-                return output[:limit]
+            if not token or len(output) >= max_total:
+                return output[:max_total]
 
     def historical_bars(self, option_symbols, start, end, timeframe="1Day"):
         if not option_symbols:
