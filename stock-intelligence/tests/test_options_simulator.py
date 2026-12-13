@@ -17,3 +17,13 @@ def test_position_budget_blocks_expensive_contract():
     p = OptionsPortfolio("technical", starting_cash=1_000, max_position_fraction=.05)
     assert p.open_long(contract()) is None
     assert p.cash == 1_000
+
+
+def test_open_position_equity_marks_net_exit_costs():
+    p = OptionsPortfolio(
+        "news", starting_cash=10_000, max_position_fraction=.05,
+        slippage_bps=10, fee_per_contract=.65
+    )
+    p.open_long(contract(), timestamp="2027-01-04T15:00:00+00:00")
+    expected = p.cash + (1.90 * (1 - .001) * 100) - .65
+    assert abs(p.equity() - expected) < 1e-8
