@@ -2,7 +2,7 @@ name: Automated options paper research
 
 on:
   schedule:
-    # 11:00 a.m. ET in winter / noon ET in summer (UTC schedule).
+    # 10:00 a.m. ET in winter / 11:00 a.m. ET in summer (UTC schedule).
     # The collector checks the NYSE calendar and exits on holidays/closed sessions.
     - cron: "0 15 * * 1-5"
   workflow_dispatch:
@@ -52,6 +52,7 @@ jobs:
           PAPER_STARTING_CASH: "10000"
           MAX_POSITION_FRACTION: "0.05"
           MAX_OPEN_POSITIONS: "10"
+          COMBINED_TECH_WEIGHT: "0.60"
           OPTION_SLIPPAGE_BPS: "5"
           OPTION_FEE_PER_CONTRACT: "0.65"
           OPTION_MAX_QUOTE_AGE_SECONDS: "900"
