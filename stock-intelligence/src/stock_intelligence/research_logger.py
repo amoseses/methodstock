@@ -27,6 +27,11 @@ class ResearchLogger:
         self.conn.execute("""CREATE TABLE IF NOT EXISTS research_runs (
             run_key TEXT PRIMARY KEY, status TEXT NOT NULL, started_at TEXT NOT NULL,
             completed_at TEXT, error TEXT)""")
+        self.conn.execute("""CREATE TABLE IF NOT EXISTS portfolio_equity (
+            session_date TEXT NOT NULL, strategy TEXT NOT NULL, timestamp TEXT NOT NULL,
+            session_index INTEGER NOT NULL, cash REAL NOT NULL, equity REAL NOT NULL,
+            open_positions INTEGER NOT NULL,
+            PRIMARY KEY(session_date,strategy))""")
         self.conn.commit()
 
     def log_signal(self, e):
@@ -66,6 +71,22 @@ class ResearchLogger:
             (name, float(portfolio.cash), json.dumps(portfolio.positions, sort_keys=True, default=str)))
         self.conn.commit()
 
+    def log_equity(self, row):
+        self.conn.execute("""INSERT OR REPLACE INTO portfolio_equity
+            (session_date,strategy,timestamp,session_index,cash,equity,open_positions)
+            VALUES (?,?,?,?,?,?,?)""", (
+            row["session_date"], row["strategy"], row["timestamp"],
+            int(row["session_index"]), float(row["cash"]), float(row["equity"]),
+            int(row["open_positions"])))
+        self.conn.commit()
+
+    def load_equity_history(self):
+        import pandas as pd
+        return pd.read_sql_query(
+            "SELECT * FROM portfolio_equity ORDER BY session_date,strategy",
+            self.conn
+        )
+
     def run_completed(self, run_key):
         row = self.conn.execute("SELECT status FROM research_runs WHERE run_key=?", (run_key,)).fetchone()
         return bool(row and row[0] == "completed")
@@ -85,7 +106,7 @@ class ResearchLogger:
         import pandas as pd
         target = Path(directory)
         target.mkdir(parents=True, exist_ok=True)
-        for table in ("research_events", "option_trades", "research_runs"):
+        for table in ("research_events", "option_trades", "portfolio_equity", "research_runs"):
             pd.read_sql_query(f"SELECT * FROM {table} ORDER BY rowid", self.conn).to_csv(
                 target / f"{table}.csv", index=False)
 
