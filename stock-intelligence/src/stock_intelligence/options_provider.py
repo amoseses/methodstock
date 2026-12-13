@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 import re
+import math
 import requests
 from .config import settings
 
@@ -122,13 +123,16 @@ class AlpacaOptionsData:
             bid, ask = float(bid), float(ask)
         except (TypeError, ValueError):
             return None
-        if bid < 0 or ask <= 0 or ask < bid:
+        if not math.isfinite(bid) or not math.isfinite(ask) or bid < 0 or ask <= 0 or ask < bid:
             return None
         bid_size = quote.get("bs", quote.get("bid_size"))
         ask_size = quote.get("as", quote.get("ask_size"))
-        if bid_size is not None and float(bid_size) <= 0:
-            return None
-        if ask_size is not None and float(ask_size) <= 0:
+        try:
+            if bid_size is not None and float(bid_size) <= 0:
+                return None
+            if ask_size is not None and float(ask_size) <= 0:
+                return None
+        except (TypeError, ValueError):
             return None
         stamp = quote.get("t") or quote.get("timestamp")
         if not stamp:
