@@ -59,10 +59,12 @@ jobs:
         run: python scripts/run_automated_research.py
 
       - name: Commit research records
+        if: always()
         run: |
+          mkdir -p stock-intelligence/data/research stock-intelligence/reports/research
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stock-intelligence/data/research stock-intelligence/reports/research
+          git add -A stock-intelligence/data/research stock-intelligence/reports/research
           if ! git diff --cached --quiet; then
             git commit -m "Record scheduled options paper research data"
             git push origin research/options-experiment
