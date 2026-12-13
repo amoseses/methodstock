@@ -78,3 +78,16 @@ In Streamlit Community Cloud, set the app file path to:
 Dependencies are in `stock-intelligence/dashboard/requirements.txt`. No `.env` file or API key is required for the default Yahoo Finance price + Yahoo Finance news configuration.
 
 The local SQLite database and report files are written under `stock-intelligence/data` and `stock-intelligence/reports` by default. Streamlit Community Cloud local storage may be ephemeral; use a persistent database or external storage before relying on long-term portfolio history.
+
+
+## AP Research options study
+
+The Q1 2027 options comparison protocol and paper draft are maintained on the research branch:
+
+- [Complete AP Research assignment package](stock-intelligence/docs/AP_RESEARCH_ASSIGNMENT.md)
+- [Full research paper draft](stock-intelligence/docs/PAPER_DRAFT.md)
+- [Options research protocol](stock-intelligence/docs/OPTIONS_RESEARCH_PROTOCOL.md)
+- [Observation data schema](stock-intelligence/docs/RESEARCH_OBSERVATION_SCHEMA.md)
+- [Research quickstart](stock-intelligence/docs/OPTIONS_RESEARCH_QUICKSTART.md)
+
+These documents describe a prospective paper simulation. They do not contain Q1 2027 empirical results. The current implementation accepts timestamped observation JSON; a fully unattended collector and persistent remote storage are not included.
