@@ -106,7 +106,10 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                                   if c.get("option_type") == desired]
                     if candidates:
                         contract = candidates[0]
-                        trade = portfolio.open_long(contract, 1, stamp, row["session_index"])
+                        budget = portfolio.equity() * portfolio.max_position_fraction
+                        unit_cost = float(contract["ask"]) * portfolio.contract_multiplier + portfolio.fee_per_contract
+                        quantity = max(1, int(budget // unit_cost)) if unit_cost > 0 else 1
+                        trade = portfolio.open_long(contract, quantity, stamp, row["session_index"])
                         if trade:
                             logger.log_trade(trade, contract)
                 logger.save_portfolio(name, portfolio)
