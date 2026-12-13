@@ -49,7 +49,7 @@ Never commit real API credentials to GitHub.
 
 ## Watchlist and strategy settings
 
-The default watchlist is defined in `src/stock_intelligence/universe.py`. It contains 30 candidate companies across multiple sectors. It is a curated starting list, not a guarantee that every company remains in the conventional $2B-$10B mid-cap range; market capitalizations change and should be rechecked.
+The default watchlist is defined in `src/stock_intelligence/universe.py`. It contains 29 candidate companies across multiple sectors. It is a curated starting list, not a guarantee that every company remains in the conventional $2B-$10B mid-cap range; market capitalizations change and should be rechecked.
 
 Optional settings:
 - `PAPER_STARTING_CASH`: initial simulated cash (default 10000).
