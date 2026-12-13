@@ -58,6 +58,58 @@ class AlpacaOptionsData:
             if not token:
                 return output
 
+    def contracts(self, underlying, as_of, days_ahead=90):
+        """Fetch contract master metadata, including OI and deliverables."""
+        from datetime import timedelta
+        start = as_of.date()
+        end = start + timedelta(days=days_ahead)
+        output, token = [], None
+        while True:
+            params = {
+                "underlying_symbols": underlying.upper(),
+                "status": "active",
+                "expiration_date_gte": start.isoformat(),
+                "expiration_date_lte": end.isoformat(),
+                "show_deliverables": "true",
+                "limit": 10000,
+            }
+            if token:
+                params["page_token"] = token
+            response = self.session.get(
+                settings.alpaca_trading_base_url.rstrip("/") + "/v2/options/contracts",
+                headers=self.headers, params=params, timeout=30,
+            )
+            if not response.ok:
+                raise OptionsDataError(
+                    f"Alpaca contract metadata request failed ({response.status_code}): {response.text[:300]}"
+                )
+            payload = response.json()
+            output.extend(payload.get("option_contracts", []))
+            token = payload.get("next_page_token")
+            if not token:
+                return output
+
+    @staticmethod
+    def is_standard_contract(metadata, underlying):
+        """Require a standard 100-share, single-equity deliverable."""
+        try:
+            if int(float(metadata.get("multiplier", 0))) != 100:
+                return False
+            if int(float(metadata.get("size", 0))) != 100:
+                return False
+            deliverables = metadata.get("deliverables") or []
+            if len(deliverables) != 1:
+                return False
+            item = deliverables[0]
+            return (
+                item.get("type") == "equity"
+                and item.get("symbol") == underlying.upper()
+                and float(item.get("amount", 0)) == 100.0
+                and not item.get("delayed_settlement", False)
+            )
+        except (TypeError, ValueError):
+            return False
+
     @staticmethod
     def _quote(snapshot):
         quote = snapshot.get("latestQuote") or snapshot.get("latest_quote") or {}
