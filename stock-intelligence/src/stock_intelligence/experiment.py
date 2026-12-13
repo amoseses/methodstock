@@ -1,6 +1,8 @@
 """Restartable, point-in-time three-strategy options paper experiment."""
 from datetime import datetime
 from pathlib import Path
+from datetime import timedelta
+from zoneinfo import ZoneInfo
 from .options_simulator import OptionsPortfolio
 from .research_logger import ResearchLogger
 from .config import settings
@@ -49,6 +51,23 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
             if saved:
                 portfolio.cash = saved["cash"]
                 portfolio.positions = saved["positions"]
+
+        history = logger.load_equity_history()
+        if history.empty and observations:
+            first_execution = datetime.fromisoformat(
+                sorted(observations, key=lambda x: x["timestamp"])[0]["timestamp"].replace("Z", "+00:00")
+            )
+            baseline_date = (first_execution.astimezone(ZoneInfo("America/New_York")).date()
+                             - timedelta(days=1)).isoformat()
+            for name, portfolio in portfolios.items():
+                logger.log_equity({
+                    "session_date": baseline_date,
+                    "timestamp": baseline_date + "T23:59:59-05:00",
+                    "session_index": 0, "strategy": name,
+                    "cash": portfolio.starting_cash,
+                    "equity": portfolio.starting_cash,
+                    "open_positions": 0,
+                })
 
         for row in sorted(observations, key=lambda x: x["timestamp"]):
             stamp = row["timestamp"]
@@ -118,12 +137,16 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
                         if trade:
                             logger.log_trade(trade, contract)
                 logger.save_portfolio(name, portfolio)
-                equity_rows.append({
+                equity_row = {
+                    "session_date": execution_time.astimezone(ZoneInfo("America/New_York")).date().isoformat(),
                     "timestamp": stamp, "session_index": int(row["session_index"]),
                     "strategy": name, "cash": portfolio.cash,
                     "equity": portfolio.equity(),
                     "open_positions": len(portfolio.positions),
-                })
+                }
+                logger.log_equity(equity_row)
+                equity_rows.append(equity_row)
+        equity_rows = logger.load_equity_history().to_dict(orient="records")
         logger.export_csv(str(Path(settings.reports_dir) / "research"))
         logger.finish_run(run_key, "completed")
     except Exception as exc:
