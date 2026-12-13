@@ -92,6 +92,7 @@ The research branch now includes a scheduled, paper-only options experiment. It 
 - [Bibliography and source audit](stock-intelligence/docs/REFERENCE_AUDIT.md)
 - [Observation schema](stock-intelligence/docs/RESEARCH_OBSERVATION_SCHEMA.md)
 - [Automated research quickstart](stock-intelligence/docs/OPTIONS_RESEARCH_QUICKSTART.md)
+- [API secrets and deployment setup](stock-intelligence/docs/SETUP_SECRETS.md)
 
 ### Automation setup
 1. Rotate any credentials exposed in screenshots or messages.
@@ -101,6 +102,6 @@ The research branch now includes a scheduled, paper-only options experiment. It 
 5. Merge this PR into the default branch. GitHub scheduled workflows only run from the default branch; the collector checks out and writes to `research/options-experiment`.
 6. Verify one manual scheduled collection before relying on unattended runs.
 
-The collector runs weekdays at 15:00 UTC, checks the NYSE calendar, and commits raw JSON observations, SQLite portfolio state, CSV analysis, and `latest_research.json` to the research branch. The Streamlit dashboard reads the published snapshot and refreshes automatically. The browser does not need to remain open for collection.
+The collector attempts to run hourly on weekdays from 15:00 through 19:00 UTC, checks the NYSE calendar, and retains only the first successful run per session. It commits raw JSON observations, SQLite portfolio/equity history, CSV analysis, and `latest_research.json` to the research branch. The Streamlit dashboard reads the published snapshot, displays the three portfolio values and equity chart, and refreshes automatically. The browser does not need to remain open for collection.
 
 **Important:** the workflow is not operational until the PR is merged, secrets and data-feed entitlements are configured, the universe is frozen, and a manual workflow run succeeds. The study is prospective; do not report Q1 2027 results before they exist. All trades are simulated and no brokerage order endpoint is called.
