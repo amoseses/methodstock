@@ -131,7 +131,7 @@ The eligible contract closest to absolute delta 0.50 is selected; lower spread b
 
 Each of the three independent portfolios starts with USD 10,000. A new position is limited to 5% of current portfolio equity and at most 10 positions may be open. Only one option position per underlying may be open in each strategy portfolio. Entry is simulated at the ask plus 5 basis points of slippage. Exit is simulated at the bid minus 5 basis points of slippage. A fee of USD 0.65 per contract is charged on entry and exit. These are fixed simulation assumptions, not claims about actual execution.
 
-Positions are closed when an exact-symbol bid quote is available after five NYSE sessions have elapsed. The session index, not elapsed calendar days, determines the holding period. If a quote is missing, the position is not fabricated or silently closed; the last valid bid remains the mark and the position is reported as unresolved/open. Open positions at the quarter end must be identified separately from realized trades. Their final equity contribution is mark-to-market using the last valid bid and must be labeled unrealized.
+Positions are closed when an exact-symbol bid quote is available after five NYSE sessions have elapsed. On the final NYSE session of Q1, the collector disables new entries and requests liquidation of all existing positions using the latest valid exact-symbol bid quote. If no valid quote is available, the position remains unresolved/open and is marked using the last valid bid; it is not reported as a realized exit. The session index, not elapsed calendar days, determines the holding period. If a quote is missing, the position is not fabricated or silently closed; the last valid bid remains the mark and the position is reported as unresolved/open. Open positions at the quarter end must be identified separately from realized trades. Their final equity contribution is mark-to-market using the last valid bid and must be labeled unrealized.
 
 ## 7. Automated software workflow
 
@@ -161,7 +161,7 @@ Secondary outcomes include:
 - Number of entries, exits, and unresolved positions.
 - Combined-strategy performance.
 
-The software aligns daily observations by session date and reports paired t-tests and Wilcoxon signed-rank tests for news versus technical, news versus combined, and technical versus combined. The final paper must report paired sample sizes, mean paired differences, test statistics, and p-values. A confidence interval and effect size should be added to the final analysis if calculated and validated. The quarter is short and the number of independent daily observations is limited; results may be underpowered. A nonsignificant result is not evidence that the strategies are equivalent.
+The software aligns daily observations by session date and reports paired t-tests and Wilcoxon signed-rank tests for news versus technical, news versus combined, and technical versus combined. The final paper must report paired sample sizes, mean paired differences, test statistics, and p-values. A confidence interval and effect size should be added to the final analysis if calculated and validated. The quarter is short and the number of independent daily observations is limited; results may be underpowered. The final Q1 session is a liquidation-only collection run: no new positions are opened, and any available exact-symbol bid quotes are used to close existing positions. A nonsignificant result is not evidence that the strategies are equivalent.
 
 ## 9. Data integrity, audit trail, and exclusions
 
