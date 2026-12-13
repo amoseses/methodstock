@@ -86,6 +86,8 @@ def _collect_chain(options, ticker, signal_cutoff, existing_symbols):
         metadata = contract_by_symbol.get(symbol)
         if not metadata or metadata.get("underlying_symbol") != ticker:
             continue
+        if metadata.get("status") != "active" or not metadata.get("tradable", False):
+            continue
         if not options.is_standard_contract(metadata, ticker):
             continue
         quote = options._quote(snapshot)
@@ -137,6 +139,8 @@ def _collect_chain(options, ticker, signal_cutoff, existing_symbols):
         if (
             30 <= dte <= 45
             and quote.get("delta") is not None
+            and ((kind == "call" and float(quote["delta"]) > 0)
+                 or (kind == "put" and float(quote["delta"]) < 0))
             and abs(abs(float(quote["delta"])) - 0.50) <= 0.10
             and enriched["spread_pct"] <= 0.20
             and oi_is_current_asof
