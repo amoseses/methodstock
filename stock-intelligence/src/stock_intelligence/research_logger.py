@@ -19,6 +19,8 @@ class ResearchLogger:
             contracts INTEGER NOT NULL, fill_price REAL NOT NULL, fees REAL NOT NULL,
             net_pnl REAL, net_return_pct REAL, reason TEXT NOT NULL,
             contract_metadata_json TEXT)""")
+        self.conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS idx_option_trade_event
+            ON option_trades(timestamp,portfolio,symbol,side,reason)""")
         self.conn.execute("""CREATE TABLE IF NOT EXISTS portfolio_state (
             portfolio TEXT PRIMARY KEY, cash REAL NOT NULL, positions_json TEXT NOT NULL,
             updated_at TEXT NOT NULL)""")
@@ -40,7 +42,7 @@ class ResearchLogger:
         self.conn.commit()
 
     def log_trade(self, trade, metadata=None):
-        self.conn.execute("""INSERT INTO option_trades
+        self.conn.execute("""INSERT OR IGNORE INTO option_trades
             (timestamp,portfolio,symbol,underlying,side,contracts,fill_price,fees,
              net_pnl,net_return_pct,reason,contract_metadata_json)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""", (
