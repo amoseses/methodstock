@@ -2,9 +2,9 @@ name: Automated options paper research
 
 on:
   schedule:
-    # 10:00 a.m. ET in winter / 11:00 a.m. ET in summer (UTC schedule).
-    # The collector checks the NYSE calendar and exits on holidays/closed sessions.
-    - cron: "0 15 * * 1-5"
+    # Retry hourly from 10 a.m. through 2 p.m. ET (winter) / 11 a.m. through 3 p.m. ET (summer).
+    # The first successful NYSE-session run wins; later runs that day are idempotent no-ops.
+    - cron: "0 15,16,17,18,19 * * 1-5"
   workflow_dispatch:
 
 permissions:
