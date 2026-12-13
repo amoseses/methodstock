@@ -29,6 +29,8 @@ UNIVERSE_PATH = RESEARCH_DIR / "universe.json"
 def _calendar_session(now):
     calendar = mcal.get_calendar("NYSE")
     today = now.astimezone(NY).date()
+    if today < datetime(2027, 1, 1).date() or today > datetime(2027, 3, 31).date():
+        return None
     schedule = calendar.schedule(start_date="2027-01-01", end_date=today.isoformat())
     if schedule.empty:
         return None
@@ -37,7 +39,9 @@ def _calendar_session(now):
     market_close = today_row["market_close"].to_pydatetime()
     if not market_open <= now <= market_close:
         return None
-    return len(schedule)
+    quarter_schedule = calendar.schedule(start_date="2027-01-01", end_date="2027-03-31")
+    final_session = quarter_schedule.index[-1].date()
+    return {"session_index": len(schedule), "is_final_session": today == final_session}
 
 
 def load_frozen_universe():
@@ -104,9 +108,13 @@ def _collect_chain(options, ticker, signal_cutoff, execution_time, existing_symb
 
 def collect_and_run():
     now = datetime.now(timezone.utc)
-    session_index = _calendar_session(now)
-    if session_index is None:
-        return {"status": "market_closed", "timestamp": now.isoformat()}
+    session = _calendar_session(now)
+    if session is None:
+        today = now.astimezone(NY).date()
+        status = "study_not_started" if today < datetime(2027, 1, 1).date() else "study_complete" if today > datetime(2027, 3, 31).date() else "market_closed"
+        return {"status": status, "timestamp": now.isoformat()}
+    session_index = session["session_index"]
+    force_exit = session["is_final_session"]
     run_key = now.astimezone(NY).date().isoformat()
     RESEARCH_DIR.mkdir(parents=True, exist_ok=True)
     database = Path(settings.database_path)
@@ -149,15 +157,11 @@ def collect_and_run():
                 options, ticker, signal_cutoff, execution_time, set(saved_positions)
             )
             # Keep the actual cutoff and provider timestamps in every row.
-            desired = decision_from_score(tech["technical_score"])
-            if news["news_available"]:
-                desired_news = decision_from_score(news["news_score"])
-            else:
-                desired_news = "HOLD"
             observations.append({
                 "signal_timestamp": signal_cutoff.isoformat(),
                 "timestamp": execution_time.isoformat(),
                 "session_index": session_index,
+                "force_exit": force_exit,
                 "ticker": ticker,
                 "technical_score": tech["technical_score"],
                 "news_score": news["news_score"],
