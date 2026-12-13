@@ -283,8 +283,11 @@ def collect_and_run():
         "latest_signals": [{
             "ticker": row["ticker"], "technical_score": row["technical_score"],
             "news_score": row["news_score"], "news_available": row["news_available"],
-            "combined_score": combined_score(row["technical_score"], row["news_score"],
-                                               settings.combined_tech_weight),
+            "combined_score": (
+                combined_score(row["technical_score"], row["news_score"],
+                               settings.combined_tech_weight)
+                if row["news_available"] else None
+            ),
             "news_status": row["news_status"],
         } for row in observations],
         "metrics": metrics.to_dict(orient="records"),
