@@ -47,6 +47,7 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           ALPACA_OPTIONS_FEED: ${{ vars.ALPACA_OPTIONS_FEED || 'opra' }}
+          ALPACA_TRADING_BASE_URL: ${{ vars.ALPACA_TRADING_BASE_URL || 'https://paper-api.alpaca.markets' }}
           DATABASE_PATH: data/research/research.sqlite3
           REPORTS_DIR: reports
           PAPER_STARTING_CASH: "10000"
