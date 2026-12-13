@@ -67,6 +67,7 @@ class Settings:
     option_fee_per_contract: float = _float("OPTION_FEE_PER_CONTRACT", 0.65)
     option_max_quote_age_seconds: int = _int("OPTION_MAX_QUOTE_AGE_SECONDS", 900)
     research_branch: str = _setting("RESEARCH_BRANCH", "research/options-experiment")
+    research_data_url: str = _setting("RESEARCH_DATA_URL", "https://raw.githubusercontent.com/amoseses/methodstock/research/options-experiment/stock-intelligence/data/research/latest_research.json")
     database_path: str = _setting("DATABASE_PATH", str(PROJECT_ROOT / "data" / "stock_intelligence.sqlite3"))
     reports_dir: str = _setting("REPORTS_DIR", str(PROJECT_ROOT / "reports"))
     universe_mode: str = _setting("UNIVERSE_MODE", "all_candidates").lower()
