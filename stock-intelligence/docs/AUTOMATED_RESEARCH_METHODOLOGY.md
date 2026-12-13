@@ -47,9 +47,9 @@ Only articles with a parseable, timezone-aware publication timestamp no later th
 Daily OHLCV history is retrieved using the configured price provider (Yahoo Finance by default; Alpaca stock bars may be selected). The technical indicators use completed daily bars only. The current session's incomplete daily candle is removed before scoring.
 
 ### 4.3 Options quotes
-The Alpaca option-chain snapshot endpoint supplies the latest option quote and Greeks. The selected feed is configured with `ALPACA_OPTIONS_FEED` and recorded with each run. OPRA is the preferred feed when the account has the necessary subscription and agreement. Alpaca's indicative feed may be delayed and modified; it is not interchangeable with OPRA.
+The Alpaca option-chain snapshot endpoint supplies the latest option quote and Greeks. A separate Alpaca options-contract metadata endpoint supplies the contract's multiplier, deliverables, open interest, and open-interest date. The selected quote feed is configured with `ALPACA_OPTIONS_FEED` and recorded with each run. OPRA is preferred when the account has the necessary subscription and agreement. Alpaca's indicative feed may be delayed and modified; it is not interchangeable with OPRA.
 
-The current documented option snapshot schema supplies quotes and Greeks but does not guarantee open-interest data. Therefore, this implementation does not reject all contracts merely because open interest is absent, and it does not claim to apply a minimum-open-interest screen. If a provider response includes open interest, it is preserved as metadata.
+New entries require contract metadata showing a 100 multiplier, 100-share size, and exactly one undelayed equity deliverable matching the underlying ticker. They also require open interest of at least one contract and an open-interest date no later than the signal cutoff and no more than seven calendar days old. Existing positions can still be exited using exact-symbol quotes even if current open interest is unavailable. If contract metadata cannot be retrieved, the ticker produces no eligible entry.
 
 ### 4.4 Collection schedule and timestamps
 A GitHub Actions workflow is scheduled for weekdays at 15:00 UTC. The collector checks the NYSE calendar and exits when the exchange is closed. The scheduled time corresponds to 10:00 a.m. Eastern Standard Time or 11:00 a.m. Eastern Daylight Time.
@@ -123,6 +123,8 @@ For each signal ticker, the collector screens the option-chain snapshot for cont
 - 30 to 45 calendar days to expiration at entry.
 - Absolute delta between 0.40 and 0.60.
 - Relative bid/ask spread no greater than 20%, calculated as (ask - bid) / midpoint.
+- Open interest of at least one, with a metadata date no later than the signal cutoff and no more than seven calendar days old.
+- Verified standard contract multiplier and deliverables (100 shares of the same underlying).
 - Positive ask, nonnegative bid, and ask not below bid.
 - Quote timestamp within the configured freshness limit and after the signal cutoff.
 - Standard OCC-style contract symbol that can be parsed into underlying, expiration, type, and strike.
