@@ -54,7 +54,7 @@ def scan_age_minutes(snapshot):
 
 with st.sidebar:
     st.title("Stock Intelligence")
-    st.caption("30-company mid-cap candidate universe")
+    st.caption("29-company mid-cap candidate universe")
     st.divider()
     run_now = st.button("Run stock watchlist scan manually", type="primary", use_container_width=True)
     auto_scan = st.toggle("Auto-refresh dashboard data", value=True)
@@ -143,7 +143,7 @@ for column, strategy_name in zip(strategy_cols, ("news", "technical", "combined"
 if snapshot:
     st.caption(f"Last scan: {snapshot.get('scanned_at', 'Unknown')} · News provider: {settings.news_provider.upper()} · Paper trading only")
 else:
-    st.info("No scan has run yet. Select Run analysis now in the sidebar. The watchlist is ready, and no API key is required for Yahoo Finance price data.")
+    st.info("No stock watchlist scan has run yet. Use the manual scan button if you want to run that separate legacy stock-paper feature. The watchlist is ready, and no API key is required for Yahoo Finance price data.")
 
 st.divider()
 signal_col, news_col = st.columns([1.12, 0.88], gap="large")
@@ -265,7 +265,7 @@ if trade_path.exists():
         st.caption("Trade history is not available yet.")
 
 with st.expander("Watchlist, strategy and operating notes"):
-    st.write("The 30-company list is a curated mid-cap candidate universe. Company size changes over time, so the list is not a guarantee that every company currently meets the conventional $2B-$10B market-cap range.")
+    st.write("The 29-company list is a curated mid-cap candidate universe. Company size changes over time, so the list is not a guarantee that every company currently meets the conventional $2B-$10B market-cap range.")
     st.dataframe(pd.DataFrame(COMPANIES), use_container_width=True, hide_index=True)
     st.markdown("""
 **Decision process**
