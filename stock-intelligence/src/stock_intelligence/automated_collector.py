@@ -77,14 +77,16 @@ def _valid_quote_time(value):
 
 def _collect_chain(options, ticker, signal_cutoff, existing_symbols):
     chain = options.snapshots(ticker)
-    # Timestamp after the response arrives so every returned quote is no later
-    # than the observation's declared execution time.
+    contract_rows = options.contracts(ticker, signal_cutoff, days_ahead=90)
+    contract_by_symbol = {row.get("symbol"): row for row in contract_rows}
     execution_time = datetime.now(timezone.utc)
     entries, exits = [], []
     for snapshot in chain:
         symbol = snapshot.get("symbol")
-        metadata = _parse_occ(symbol)
-        if not metadata or metadata["underlying"] != ticker:
+        metadata = contract_by_symbol.get(symbol)
+        if not metadata or metadata.get("underlying_symbol") != ticker:
+            continue
+        if not options.is_standard_contract(metadata, ticker):
             continue
         quote = options._quote(snapshot)
         if not quote:
@@ -95,19 +97,54 @@ def _collect_chain(options, ticker, signal_cutoff, existing_symbols):
         age = (execution_time - quote_time).total_seconds()
         if age < 0 or age > settings.option_max_quote_age_seconds:
             continue
-        enriched = {**quote, **metadata, "dte": (datetime.fromisoformat(metadata["expiration"]).date() - execution_time.date()).days,
-                    "spread_pct": ((quote["ask"] - quote["bid"]) / quote["mid"]) if quote["mid"] else 1.0,
-                    "provider": "Alpaca", "feed": settings.alpaca_options_feed,
-                    "quote_age_seconds": int(age)}
+
+        expiry = datetime.fromisoformat(metadata["expiration_date"]).date()
+        dte = (expiry - execution_time.date()).days
+        kind = str(metadata.get("type", "")).lower()
+        if kind not in ("call", "put"):
+            continue
+        oi = metadata.get("open_interest")
+        oi_date = metadata.get("open_interest_date")
+        oi_is_current_asof = False
+        if oi is not None and oi_date:
+            try:
+                oi_day = datetime.fromisoformat(oi_date).date()
+                oi_is_current_asof = (
+                    oi_day <= signal_cutoff.date()
+                    and (signal_cutoff.date() - oi_day).days <= 7
+                )
+            except ValueError:
+                oi_is_current_asof = False
+
+        enriched = {
+            **quote,
+            "underlying": ticker,
+            "expiration": expiry.isoformat(),
+            "dte": dte,
+            "option_type": kind,
+            "strike": float(metadata["strike_price"]),
+            "spread_pct": ((quote["ask"] - quote["bid"]) / quote["mid"]) if quote["mid"] else 1.0,
+            "provider": "Alpaca",
+            "feed": settings.alpaca_options_feed,
+            "quote_age_seconds": int(age),
+            "open_interest": int(oi) if oi is not None else None,
+            "open_interest_date": oi_date,
+            "contract_multiplier": int(float(metadata["multiplier"])),
+            "contract_size": int(float(metadata["size"])),
+        }
         if symbol in existing_symbols:
             exits.append(enriched)
-        if 30 <= enriched["dte"] <= 45 and quote.get("delta") is not None:
-            delta_distance = abs(abs(float(quote["delta"])) - 0.50)
-            if delta_distance <= 0.10 and enriched["spread_pct"] <= 0.20:
-                entries.append(enriched)
+        if (
+            30 <= dte <= 45
+            and quote.get("delta") is not None
+            and abs(abs(float(quote["delta"])) - 0.50) <= 0.10
+            and enriched["spread_pct"] <= 0.20
+            and oi_is_current_asof
+            and int(oi) >= settings.min_option_open_interest
+        ):
+            entries.append(enriched)
     entries.sort(key=lambda q: (abs(abs(float(q["delta"])) - 0.50), q["spread_pct"]))
     return entries, exits, execution_time
-
 
 def collect_and_run():
     now = datetime.now(timezone.utc)
