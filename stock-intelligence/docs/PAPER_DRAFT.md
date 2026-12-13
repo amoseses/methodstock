@@ -132,3 +132,14 @@ Sprenger, T. O., Tumasjan, A., Sandner, P. G., & Welpe, I. M. (2014). Tweets and
 Tan, W. L., Roberts, S., & Zohren, S. (2024). Deep learning for options trading: An end-to-end approach. In *Proceedings of the 5th ACM International Conference on AI in Finance* (pp. 487–495). https://doi.org/10.1145/3677052.3698624
 
 Tetlock, P. C. (2007). Giving content to investor sentiment: The role of media in the stock market. *The Journal of Finance, 62*(3), 1139–1168. https://doi.org/10.1111/j.1540-6261.2007.01232.x
+
+
+## Data-provider documentation (technical references)
+
+Alpaca Markets. (n.d.). *Get option contracts*. https://docs.alpaca.markets/us/reference/get-options-contracts
+
+Alpaca Markets. (n.d.). *Get an option contract by ID or symbol*. https://docs.alpaca.markets/us/reference/get-option-contract-symbol_or_id
+
+Alpaca Markets. (n.d.). *Options trading*. https://docs.alpaca.markets/us/docs/options-trading
+
+Finnhub. (n.d.). *Company news API*. https://finnhub.io/docs/api/company-news
