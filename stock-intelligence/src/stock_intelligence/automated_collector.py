@@ -152,7 +152,7 @@ def collect_and_run():
                 index = index.tz_convert(NY)
             # Never score today's incomplete daily candle.
             frame.index = index
-            frame = frame[frame.index.date < execution_time.astimezone(NY).date()]
+            frame = frame[frame.index.date < collection_started.astimezone(NY).date()]
             tech = score_technical(frame)
             raw_articles = news_provider.fetch(ticker, as_of=signal_cutoff)
             news = score_news(raw_articles, as_of=signal_cutoff)
