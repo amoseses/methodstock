@@ -8,8 +8,7 @@ from __future__ import annotations
 SCORING_VERSION = "standard-v1"
 SCORE_MIN = -100.0
 SCORE_MAX = 100.0
-NEWS_THRESHOLD = 25.0
-TECHNICAL_THRESHOLD = 25.0
+SIGNAL_THRESHOLD = 25.0
 
 
 def clamp_score(value: float) -> float:
@@ -18,9 +17,9 @@ def clamp_score(value: float) -> float:
 
 def decision_from_score(score: float) -> str:
     score = clamp_score(score)
-    if score >= 25:
+    if score >= SIGNAL_THRESHOLD:
         return "CALL"
-    if score <= -25:
+    if score <= -SIGNAL_THRESHOLD:
         return "PUT"
     return "HOLD"
 
