@@ -39,9 +39,10 @@ def run_experiment(observations, database_path, starting_cash=10_000.0,
     equity_rows = []
     run_key = run_key or datetime.now().date().isoformat()
     started_at = datetime.now().astimezone().isoformat()
+    if logger.run_completed(run_key):
+        logger.close()
+        raise ValueError(f"Research run {run_key} already completed; refusing duplicate execution.")
     try:
-        if logger.run_completed(run_key):
-            raise ValueError(f"Research run {run_key} already completed; refusing duplicate execution.")
         logger.start_run(run_key, started_at)
         for name, portfolio in portfolios.items():
             saved = logger.load_portfolio(name)
