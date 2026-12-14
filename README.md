@@ -49,7 +49,7 @@ Never commit real API credentials to GitHub.
 
 ## Watchlist and strategy settings
 
-The default watchlist is defined in `src/stock_intelligence/universe.py`. It contains 30 candidate companies across multiple sectors. It is a curated starting list, not a guarantee that every company remains in the conventional $2B-$10B mid-cap range; market capitalizations change and should be rechecked.
+The default watchlist is defined in `src/stock_intelligence/universe.py`. It contains 29 candidate companies across multiple sectors. It is a curated starting list, not a guarantee that every company remains in the conventional $2B-$10B mid-cap range; market capitalizations change and should be rechecked.
 
 Optional settings:
 - `PAPER_STARTING_CASH`: initial simulated cash (default 10000).
@@ -80,14 +80,28 @@ Dependencies are in `stock-intelligence/dashboard/requirements.txt`. No `.env` f
 The local SQLite database and report files are written under `stock-intelligence/data` and `stock-intelligence/reports` by default. Streamlit Community Cloud local storage may be ephemeral; use a persistent database or external storage before relying on long-term portfolio history.
 
 
-## AP Research options study
+## AP Research Q1 2027 options experiment
 
-The Q1 2027 options comparison protocol and paper draft are maintained on the research branch:
+The research branch now includes a scheduled, paper-only options experiment. It uses Finnhub company news, Alpaca option-chain snapshots, a standardized technical/news scoring system, three independent portfolios, SQLite state persistence, scheduled GitHub Actions collection, and a Streamlit dashboard that refreshes the latest published research snapshot.
 
+### Research documents
 - [Complete AP Research assignment package](stock-intelligence/docs/AP_RESEARCH_ASSIGNMENT.md)
-- [Full research paper draft](stock-intelligence/docs/PAPER_DRAFT.md)
+- [Full paper draft](stock-intelligence/docs/PAPER_DRAFT.md)
+- [Detailed automated methodology](stock-intelligence/docs/AUTOMATED_RESEARCH_METHODOLOGY.md)
 - [Options research protocol](stock-intelligence/docs/OPTIONS_RESEARCH_PROTOCOL.md)
-- [Observation data schema](stock-intelligence/docs/RESEARCH_OBSERVATION_SCHEMA.md)
-- [Research quickstart](stock-intelligence/docs/OPTIONS_RESEARCH_QUICKSTART.md)
+- [Bibliography and source audit](stock-intelligence/docs/REFERENCE_AUDIT.md)
+- [Observation schema](stock-intelligence/docs/RESEARCH_OBSERVATION_SCHEMA.md)
+- [Automated research quickstart](stock-intelligence/docs/OPTIONS_RESEARCH_QUICKSTART.md)
+- [API secrets and deployment setup](stock-intelligence/docs/SETUP_SECRETS.md)
 
-These documents describe a prospective paper simulation. They do not contain Q1 2027 empirical results. The current implementation accepts timestamped observation JSON; a fully unattended collector and persistent remote storage are not included.
+### Automation setup
+1. Rotate any credentials exposed in screenshots or messages.
+2. Add `FINNHUB_API_KEY`, `ALPACA_API_KEY`, and `ALPACA_SECRET_KEY` as GitHub Actions secrets.
+3. Set repository variable `ALPACA_OPTIONS_FEED` to `opra` if entitled, otherwise `indicative`.
+4. Run the **Freeze Q1 research universe** workflow once before Q1.
+5. Merge this PR into the default branch. GitHub scheduled workflows only run from the default branch; the collector checks out and writes to `research/options-experiment`.
+6. Verify one manual scheduled collection before relying on unattended runs.
+
+The collector attempts to run hourly on weekdays from 15:00 through 19:00 UTC, checks the NYSE calendar, and retains only the first successful run per session. It commits raw JSON observations, SQLite portfolio/equity history, CSV analysis, and `latest_research.json` to the research branch. The Streamlit dashboard reads the published snapshot, displays the three portfolio values and equity chart, and refreshes automatically. The browser does not need to remain open for collection.
+
+**Important:** the workflow is not operational until the PR is merged, secrets and data-feed entitlements are configured, the universe is frozen, and a manual workflow run succeeds. The study is prospective; do not report Q1 2027 results before they exist. All trades are simulated and no brokerage order endpoint is called.

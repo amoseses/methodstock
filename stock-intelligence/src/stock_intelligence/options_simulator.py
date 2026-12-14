@@ -20,10 +20,16 @@ class OptionsPortfolio:
 
     def equity(self, quotes=None):
         quotes = quotes or {}
-        return self.cash + sum(
-            p["contracts"] * float(quotes.get(s, {}).get("bid", p["last_bid"])) * self.contract_multiplier
-            for s, p in self.positions.items()
-        )
+        marked_value = 0.0
+        exit_slippage = self.slippage_bps / 10_000
+        for symbol, position in self.positions.items():
+            bid = float(quotes.get(symbol, {}).get("bid", position["last_bid"]))
+            net_bid = max(0.0, bid * (1 - exit_slippage))
+            marked_value += (
+                position["contracts"] * net_bid * self.contract_multiplier
+                - position["contracts"] * self.fee_per_contract
+            )
+        return self.cash + marked_value
 
     def open_long(self, contract, contracts=1, timestamp=None, session_index=None):
         symbol, ask = contract["symbol"], float(contract["ask"])

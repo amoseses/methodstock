@@ -8,6 +8,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import pandas as pd
+import requests
 import plotly.express as px
 import streamlit as st
 from streamlit_autorefresh import st_autorefresh
@@ -53,12 +54,12 @@ def scan_age_minutes(snapshot):
 
 with st.sidebar:
     st.title("Stock Intelligence")
-    st.caption("30-company mid-cap candidate universe")
+    st.caption("29-company mid-cap candidate universe")
     st.divider()
-    run_now = st.button("Run analysis now", type="primary", use_container_width=True)
-    auto_scan = st.toggle("Auto-scan while dashboard is open", value=True)
+    run_now = st.button("Run stock watchlist scan manually", type="primary", use_container_width=True)
+    auto_scan = st.toggle("Auto-refresh dashboard data", value=True)
     interval_minutes = st.selectbox(
-        "Auto-scan interval", [15, 30, 60], index=1,
+        "Dashboard refresh interval", [1, 5, 15], index=0,
         disabled=not auto_scan,
         format_func=lambda value: f"Every {value} minutes",
     )
@@ -74,14 +75,12 @@ with st.sidebar:
 
 snapshot = load_snapshot()
 if auto_scan:
+    # Refresh the view only. Scheduled GitHub Actions performs collection.
     st_autorefresh(
         interval=interval_minutes * 60 * 1000,
         limit=None,
         key="stock_intelligence_auto_refresh",
     )
-    age = scan_age_minutes(snapshot)
-    if age is None or age >= interval_minutes:
-        run_now = True
 
 if run_now:
     with st.spinner("Scanning all watchlist companies, scoring signals and news, and updating paper portfolios..."):
@@ -144,7 +143,7 @@ for column, strategy_name in zip(strategy_cols, ("news", "technical", "combined"
 if snapshot:
     st.caption(f"Last scan: {snapshot.get('scanned_at', 'Unknown')} · News provider: {settings.news_provider.upper()} · Paper trading only")
 else:
-    st.info("No scan has run yet. Select Run analysis now in the sidebar. The watchlist is ready, and no API key is required for Yahoo Finance price data.")
+    st.info("No stock watchlist scan has run yet. Use the manual scan button if you want to run that separate legacy stock-paper feature. The watchlist is ready, and no API key is required for Yahoo Finance price data.")
 
 st.divider()
 signal_col, news_col = st.columns([1.12, 0.88], gap="large")
@@ -266,7 +265,7 @@ if trade_path.exists():
         st.caption("Trade history is not available yet.")
 
 with st.expander("Watchlist, strategy and operating notes"):
-    st.write("The 30-company list is a curated mid-cap candidate universe. Company size changes over time, so the list is not a guarantee that every company currently meets the conventional $2B-$10B market-cap range.")
+    st.write("The 29-company list is a curated mid-cap candidate universe. Company size changes over time, so the list is not a guarantee that every company currently meets the conventional $2B-$10B market-cap range.")
     st.dataframe(pd.DataFrame(COMPANIES), use_container_width=True, hide_index=True)
     st.markdown("""
 **Decision process**
@@ -275,7 +274,7 @@ with st.expander("Watchlist, strategy and operating notes"):
 - The combined paper portfolio buys only when the combined signal is BUY or STRONG_BUY.
 - It sells on SELL, STRONG_EXIT, stop-loss, or take-profit conditions.
 - Position size is capped as a fraction of portfolio equity; the watchlist is not bought wholesale.
-- Auto-scan runs only while this dashboard is open and active. It is not a background trading service.
+- Scheduled GitHub Actions performs options research collection; this dashboard refreshes its published results.
 - All orders are simulated. No broker account or real-money execution is connected.
 """)
 
@@ -349,3 +348,69 @@ if research_report_dir.exists():
                 file_name=report_name,
                 mime="text/csv",
             )
+
+st.divider()
+st.markdown('<div class="section-label">05 / Automated Q1 options research</div>', unsafe_allow_html=True)
+st.subheader("Scheduled paper-trading results")
+
+@st.cache_data(ttl=30, show_spinner=False)
+def fetch_latest_research(url):
+    response = requests.get(url, timeout=15)
+    response.raise_for_status()
+    return response.json()
+
+try:
+    live_research = fetch_latest_research(settings.research_data_url)
+except Exception as exc:
+    live_research = None
+    st.info("No scheduled research result is available yet. Configure the GitHub Actions secrets and freeze the company universe before collection. Feed message: " + str(exc))
+
+if live_research:
+    st.caption("Last collection: " + str(live_research.get('scanned_at', 'unknown')) + " · Signal cutoff: " + str(live_research.get('signal_cutoff', 'unknown')) + " · NYSE session: " + str(live_research.get('session_index', 'unknown')) + " · Feed: " + str(live_research.get('options_feed', 'unknown')) + " · Scoring: " + str(live_research.get('scoring_version', 'unknown')))
+    if not live_research.get("paper_only", False):
+        st.error("Safety check failed: remote result is not marked paper-only.")
+    research_portfolios = live_research.get("portfolio_snapshots", [])
+    cols = st.columns(3)
+    for col, strategy_name in zip(cols, ("news", "technical", "combined")):
+        item = next((x for x in research_portfolios if x.get("name") == strategy_name), {})
+        col.metric(strategy_name.title() + " portfolio", "$" + format(item.get("equity", 0), ",.2f"), ("{:+.2f}%".format(item.get("return_pct", 0))))
+        col.caption("Cash: $" + format(item.get("cash", 0), ",.2f") + " · Open option positions: " + str(len(item.get("open_positions", {}))))
+    if live_research.get("equity_history"):
+        st.markdown("**Portfolio equity history**")
+        history_frame = pd.DataFrame(live_research["equity_history"])
+        if {"session_date", "strategy", "equity"}.issubset(history_frame.columns):
+            equity_chart = history_frame.pivot_table(
+                index="session_date", columns="strategy", values="equity", aggfunc="last"
+            ).sort_index()
+            st.line_chart(equity_chart)
+    for portfolio_item in research_portfolios:
+        positions = portfolio_item.get("open_positions", {})
+        if positions:
+            with st.expander(portfolio_item.get("name", "strategy").title() + " open positions"):
+                position_rows = []
+                for option_symbol, position in positions.items():
+                    position_rows.append({
+                        "option_symbol": option_symbol,
+                        "underlying": position.get("underlying"),
+                        "type": position.get("option_type"),
+                        "expiration": position.get("expiration"),
+                        "strike": position.get("strike"),
+                        "contracts": position.get("contracts"),
+                        "entry_price": position.get("entry_price"),
+                        "last_bid": position.get("last_bid"),
+                        "opened_session_index": position.get("opened_session_index"),
+                    })
+                st.dataframe(pd.DataFrame(position_rows), use_container_width=True, hide_index=True)
+    if live_research.get("latest_signals"):
+        st.markdown("**Latest standardized signals**")
+        st.dataframe(pd.DataFrame(live_research["latest_signals"]), use_container_width=True, hide_index=True)
+    if live_research.get("metrics"):
+        st.markdown("**Daily performance metrics**")
+        st.dataframe(pd.DataFrame(live_research["metrics"]), use_container_width=True, hide_index=True)
+    if live_research.get("paired_tests"):
+        st.markdown("**Paired strategy comparisons**")
+        st.dataframe(pd.DataFrame(live_research["paired_tests"]), use_container_width=True, hide_index=True)
+    if live_research.get("errors"):
+        with st.expander("Collection errors (" + str(len(live_research["errors"])) + ")"):
+            st.dataframe(pd.DataFrame(live_research["errors"]), use_container_width=True, hide_index=True)
+    st.caption("The browser polls the published GitHub research snapshot. Collection and paper execution run independently in the scheduled workflow; the browser does not need to remain open.")
